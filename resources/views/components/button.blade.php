@@ -1,7 +1,14 @@
 @once
 <style>
 .mxr-open{position:fixed;right:1rem;bottom:1rem;z-index:2147483000;padding:.6rem 1rem;border:0;border-radius:999px;background:#1f2937;color:#fff;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.mxr-open{display:inline-flex;align-items:center;gap:.5rem;box-sizing:border-box;min-width:48px;height:48px;padding:0;justify-content:center;transition:padding .2s ease}
 .mxr-open:hover{background:#111827}
+.mxr-open:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.mxr-ico{flex:none;width:24px;height:24px}
+.mxr-label-txt{display:none;white-space:nowrap}
+.mxr-open[aria-expanded=true]{padding:0 1rem 0 .9rem}
+.mxr-open[aria-expanded=true] .mxr-label-txt{display:inline}
+@media (prefers-reduced-motion:reduce){.mxr-open{transition:none}}
 .mxr-dialog{width:min(32rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem);padding:0;border:0;border-radius:.75rem;box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif;color:#111827}
 .mxr-dialog::backdrop{background:rgba(0,0,0,.5)}
 .mxr-form{display:flex;flex-direction:column;gap:.75rem;margin:0;padding:1.25rem}
@@ -43,6 +50,7 @@
 .mxr-btn{min-height:2.75rem}
 .mxr-actions{flex-direction:column-reverse}
 .mxr-open{right:.75rem;bottom:.75rem;max-width:calc(100vw - 1.5rem)}
+.mxr-open[aria-expanded=true] .mxr-label-txt{white-space:normal;text-align:left;font-size:13px}
 }
 </style>
 @endonce
@@ -85,7 +93,7 @@
          'loading' => $t('my_reports.loading'),
          'news_badge' => $t('news_badge', ['count' => ':count']),
      ], JSON_UNESCAPED_UNICODE) }}">
-    <button type="button" class="mxr-open" data-mxr-open>{{ $t('button') }}@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge role="img" hidden></span>@endif</button>
+    <button type="button" class="mxr-open" data-mxr-open aria-expanded="false" aria-label="{{ $t('button') }}" data-label="{{ $t('button') }}"><svg class="mxr-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/></svg><span class="mxr-label-txt">{{ $t('button') }}</span>@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span>@endif</button>
 
     <dialog class="mxr-dialog" data-mxr-dialog>
         @if ($myReportsUrl)
@@ -236,16 +244,24 @@
         var panel = root.querySelector('[data-mxr-panel="mine"]');
         var listBox = root.querySelector('[data-mxr-list]');
 
+        var newsCount = 0;
+        function updateLabel(count) {
+            newsCount = count > 0 ? count : 0;
+            var label = opener.dataset.label || '';
+            if (newsCount > 0) { label += '. ' + (msg.news_badge || '').replace(':count', newsCount); }
+            opener.setAttribute('aria-label', label);
+            opener.title = label;
+        }
+
         function setBadge(count) {
             if (!badge) { return; }
             if (count > 0) {
                 badge.textContent = count > 99 ? '99+' : String(count);
-                badge.setAttribute('aria-label', (msg.news_badge || '').replace(':count', count));
-                badge.title = badge.getAttribute('aria-label');
                 badge.hidden = false;
             } else {
                 badge.hidden = true;
             }
+            updateLabel(count);
         }
 
         function selectTab(name) {
@@ -286,7 +302,34 @@
             if (document.readyState === 'complete') { fetchBadge(); } else { window.addEventListener('load', fetchBadge); }
         }
 
-        root.querySelector('[data-mxr-open]').addEventListener('click', function () {
+        // --- Collapsed round button: first click expands, second opens the window ---
+        var reduce = false;
+        var collapseTimer = null;
+        var hovering = false;
+        function expand() { opener.setAttribute('aria-expanded', 'true'); restartTimer(); }
+        function collapse() {
+            clearTimeout(collapseTimer);
+            opener.setAttribute('aria-expanded', 'false');
+        }
+        function restartTimer() {
+            clearTimeout(collapseTimer);
+            collapseTimer = setTimeout(function () {
+                if (hovering || document.activeElement === opener && opener.matches(':focus-visible') || dialog.open) { restartTimer(); return; }
+                collapse();
+            }, 5000);
+        }
+        opener.addEventListener('mouseenter', function () { hovering = true; });
+        opener.addEventListener('mouseleave', function () { hovering = false; if (opener.getAttribute('aria-expanded') === 'true') { restartTimer(); } });
+        document.addEventListener('click', function (e) {
+            if (!root.contains(e.target) && opener.getAttribute('aria-expanded') === 'true') { collapse(); }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && opener.getAttribute('aria-expanded') === 'true') { collapse(); }
+        });
+        dialog.addEventListener('close', collapse);
+
+        opener.addEventListener('click', function () {
+            if (opener.getAttribute('aria-expanded') !== 'true') { expand(); return; }
             // The page link is filled in from the current page every time the window opens.
             form.querySelector('[data-mxr-page-url]').value = window.location.href;
             box.hidden = true;

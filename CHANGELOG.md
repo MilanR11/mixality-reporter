@@ -1,5 +1,13 @@
 # Zmeny
 
+## 0.3.1
+
+- Plávajúce tlačidlo je predvolene zbalené do okrúhleho tlačidla s ikonou (48 px); červené číslo noviniek ostáva na rohu.
+  Prvé ťuknutie ho rozbalí na celý názov „Nahlásiť chybu alebo zmenu“, ďalšie otvorí okno. Zbalí sa klikom mimo, klávesom Esc,
+  zatvorením okna alebo po 5 s bez akcie (nie kým je nad ním myš alebo na ňom fokus z klávesnice).
+- Prístupnosť: `aria-label` s celým názvom a počtom noviniek, `aria-expanded`; pri `prefers-reduced-motion` bez animácie.
+  Umiestnenie a CSS triedy (`mxr-open`) ostávajú.
+
 ## 0.3.0
 
 - „Moje hlásenia“ (iba pri `my_reports => true`): červené číslo na tlačidle = počet vlastných hlásení so zmenou, ktorú
