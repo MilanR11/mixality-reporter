@@ -176,14 +176,16 @@ printf '%s\n%s\n%s\n%s\n%s' POST /api/v1/site/requests 1790000000 k3J9xQ2mVb7LtR
 | `page_url` | nepovinné, `http`/`https` URL, najviac 2048 znakov (stránka, z ktorej hlásenie prišlo) |
 | `reporter.name` | povinné, najviac 255 znakov |
 | `reporter.email` | povinné, platný e-mail; ukladá sa malými písmenami |
-| `files` | nepovinné pole, najviac 10 položiek; každá `name` (povinné, najviac 200 znakov) a `sha256` (hex malými písmenami) |
+| `files` | nepovinné pole, najviac 5 položiek; každá `name` (povinné, najviac 200 znakov) a `sha256` (hex malými písmenami) |
 
-**Prílohy** majú rovnaké obmedzenia ako v portáli: najviac 10 súborov, každý najviac 25 MB, povolené prípony
+**Prílohy** majú prísnejšie limity než portál: najviac **5 súborov** na hlásenie, každý najviac **10 MB**, a najviac **200 MB príloh
+na kľúč za posledných 24 hodín** (konštanty `SiteKey::MAX_FILES`, `MAX_FILE_KILOBYTES`, `DAILY_STORAGE_BYTES`; po prekročení
+dennej sumy `429` s `site_storage_limit`, pozri Chyby). Povolené prípony
 `png, jpg, jpeg, webp, gif, pdf, txt, zip, doc, docx, xls, xlsx, mp4, mov, webm` (SVG a HTML sa odmietnu, aj keď sa premenujú;
 typ sa zisťuje z obsahu). Počet súborov musí sedieť s `payload.files`; pre každý súbor `i` musí platiť
 `sha256(obsah) == payload.files[i].sha256` a **meno odoslaného súboru (`filename` v multiparte) == `payload.files[i].name`**.
 Celé telo požiadavky musí byť menšie než limit hostingu (`post_max_size`, na produkcii 30 MB), prakticky **spolu max. ~28 MB**;
-väčšie telo server odmietne ešte pred aplikáciou odpoveďou 413.
+väčšie telo server odmietne ešte pred aplikáciou odpoveďou 413 (s limitmi vyššie je to len rezerva).
 
 **Úspech – `201 Created`:**
 
@@ -193,9 +195,12 @@ väčšie telo server odmietne ešte pred aplikáciou odpoveďou 413.
 
 Čo sa stane: v projekte kľúča vznikne nová požiadavka (stav „nová“, vidí ju zákazník v portáli ako bežnú požiadavku),
 príloha sa uloží do vlákna, admin dostane upozornenie (ntfy a e-mail) a zápis do histórie projektu.
-**Nahlasovateľ:** ak e-mail (bez ohľadu na veľkosť písmen) patrí členovi klienta tohto projektu, hlásenie sa priradí k nemu.
-Inak (neznámy e-mail, človek iného klienta, administrátor) sa uloží meno a e-mail z `reporter` a admin ho vidí s
-príznakom „neoverený človek“. Takémuto e-mailu sa **nič neposiela**.
+**Nahlasovateľ:** web e-mail nijako nedokazuje, preto sa hlásenie **štandardne nepriradí žiadnemu používateľovi** (nemá autora):
+uloží sa meno a e-mail z `reporter` a v administrácii aj v portáli je vždy vidieť „Z webu (kľúč <názov>), e-mail: …“ (admin
+ho vidí aj s príznakom „neoverený človek“). Ak sa e-mail (bez ohľadu na veľkosť písmen) zhoduje s členom klienta projektu,
+ukáže sa navyše „e-mail patrí používateľovi X (neoverené webom)“. Autorom sa člen klienta nastaví iba vtedy, keď admin pri
+kľúči zapol „Dôverovať e-mailom z webu“ (predvolene vypnuté); administrátor ani človek iného klienta sa nepriradí nikdy.
+E-mailu z `reporter` sa **nič neposiela**.
 
 ## GET `/api/v1/site/requests?email=…` – hlásenia nahlasovateľa
 
@@ -222,8 +227,9 @@ zamietnutia, správy ani interné poznámky. Chýbajúci alebo neplatný `email`
 | 413 | telo väčšie než limit hostingu | – |
 | 422 | zlý obsah (payload, polia, súbory) | `{"message", "errors": {"pole": ["…"]}}`, kľúče napr. `title`, `reporter.email`, `files`, `files.0` |
 | 429 | kľúč poslal za poslednú hodinu už 20 hlásení | `"error": "rate_limited"`, hlavička `Retry-After: 3600` |
+| 429 | prílohy kľúča by za 24 hodín presiahli 200 MB (hlásenie bez príloh prejde) | `"error": "site_storage_limit"`, hlavička `Retry-After: 3600`; admin dostane najviac jedno upozornenie denne |
 
-Poradie kontrol: hlavičky → kľúč → čas → podpis → nonce → obsah → limit. Nonce sa zapíše až po platnom podpise, ale
+Poradie kontrol: hlavičky → kľúč → čas → podpis → nonce → obsah → limit hlásení → limit príloh. Nonce sa zapíše až po platnom podpise, ale
 spotrebuje sa aj vtedy, keď potom príde 422 alebo 429 – opakované volanie musí mať **nové nonce**.
 Okrem limitu 20 hlásení za hodinu na kľúč platí na všetky volania obecný limit 60 požiadaviek za minútu (aj to končí 429).
 Odporúčanie pre balíček: pri 5xx a pri sieťovej chybe skúsiť znova s novým nonce a časom, pri 4xx neopakovať.
