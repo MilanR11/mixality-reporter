@@ -134,12 +134,7 @@ class Client
             if ($list) {
                 foreach (array_slice((array) ($json['requests'] ?? []), 0, 50) as $row) {
                     if (is_array($row)) {
-                        $requests[] = [
-                            'title' => (string) ($row['title'] ?? ''),
-                            'status' => (string) ($row['status'] ?? ''),
-                            'status_label' => (string) ($row['status_label'] ?? ''),
-                            'created_at' => (string) ($row['created_at'] ?? ''),
-                        ];
+                        $requests[] = $this->normalizeRow($row);
                     }
                 }
             }
@@ -156,6 +151,63 @@ class Client
         }
 
         return new ApiResult(false, $status, $code, $errors);
+    }
+
+    /**
+     * One report of the list. Fields added in app API 0.3 (ref, updated_at, history, replies, rejection_reason)
+     * may be missing in an older app: they become null / empty lists.
+     *
+     * @param  array<mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function normalizeRow(array $row): array
+    {
+        $history = [];
+        foreach (array_slice(array_values((array) ($row['history'] ?? [])), 0, 30) as $item) {
+            if (is_array($item)) {
+                $history[] = [
+                    'at' => (string) $this->scalar($item['at'] ?? null, 40),
+                    'status' => (string) $this->scalar($item['status'] ?? null, 40),
+                    'status_label' => (string) $this->scalar($item['status_label'] ?? null, 100),
+                ];
+            }
+        }
+
+        $replies = [];
+        foreach (array_slice(array_values((array) ($row['replies'] ?? [])), 0, 30) as $item) {
+            if (is_array($item)) {
+                $text = $this->scalar($item['text'] ?? null, 5000);
+                if ($text !== null) {
+                    $replies[] = ['at' => (string) $this->scalar($item['at'] ?? null, 40), 'text' => $text];
+                }
+            }
+        }
+
+        return [
+            'ref' => $this->scalar($row['ref'] ?? null, 64),
+            'title' => (string) ($row['title'] ?? ''),
+            'status' => (string) ($row['status'] ?? ''),
+            'status_label' => (string) ($row['status_label'] ?? ''),
+            'created_at' => (string) ($row['created_at'] ?? ''),
+            'updated_at' => $this->scalar($row['updated_at'] ?? null, 40),
+            'history' => $history,
+            'replies' => $replies,
+            'rejection_reason' => $this->scalar($row['rejection_reason'] ?? null, 5000),
+        ];
+    }
+
+    /**
+     * Scalar value as a trimmed string cut to $max characters; anything else or an empty string is null.
+     */
+    private function scalar(mixed $value, int $max): ?string
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' ? null : mb_substr($value, 0, $max);
     }
 
     private function failure(Throwable $e): ApiResult

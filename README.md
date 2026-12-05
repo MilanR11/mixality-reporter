@@ -1,6 +1,6 @@
 # mixality/reporter
 
-Verzia **0.2.0** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
+Verzia **0.3.0** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
 
 Laravel balíček (Laravel 11–13, PHP ^8.2) na hlásenia z webu zákazníka do app.mixality.sk. Prihlásený používateľ,
 ktorému to web dovolí, cez tlačidlo na webe nahlási chybu, zmenu alebo otázku. Balíček hlásenie podpíše (HMAC-SHA256)
@@ -62,7 +62,7 @@ php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixal
 | `gate` | `mixality-report` | názov gate |
 | `timeout` | `10` | sekundy (najviac 10) |
 | `locale` | `sk` | jazyk textov balíčka, nezávislý od `app.locale` webu |
-| `my_reports` | `false` | zapne stránku „Moje hlásenia“ |
+| `my_reports` | `false` | zapne „Moje hlásenia“: záložku v okne, číslo noviniek na tlačidle a stránku `/moje` |
 | `app_version` | `env('APP_VERSION')` | verzia webu, ktorá sa pošle s hlásením; bez hodnoty sa použije 7 znakov hashu z `.git/HEAD` (ak web má priečinok `.git`), inak sa verzia nepošle |
 | `role` | `null` | názov triedy, ktorá povie rolu nahlasovateľa (nižšie); `null` = rola sa nepošle |
 
@@ -150,9 +150,33 @@ Appka pole `context` doplní v úlohe #14 (projekt Mixality app); stará appka h
 
 ## 7. Moje hlásenia (voliteľné)
 
-V configu nastavte `'my_reports' => true`. Stránka `GET /mixality-reporter/moje` (route `mixality-reporter.index`) ukáže
-posledné hlásenia prihláseného používateľa z tohto webu: názov, stav a dátum (v časovom pásme webu). Odkaz naň je v okne
-formulára.
+V configu nastavte `'my_reports' => true` (po zmene `php artisan config:clear`, pri `route:cache` aj `route:clear`).
+Zapnú sa:
+
+- **červené číslo na tlačidle** „Nahlásiť chybu alebo zmenu“: počet vlastných hlásení, ktorých zmenu (`updated_at`) používateľ
+  ešte nevidel. Po otvorení záložky „Moje hlásenia“ zmizne;
+- **záložka „Moje hlásenia“ v okne**: názov, stav a dátum; po rozbalení história stavov s dátumami, odpovede a dôvod
+  zamietnutia; hlásenia s novou zmenou majú červenú bodku (kým používateľ zoznam nezavrie);
+- **stránka `GET /mixality-reporter/moje`** (route `mixality-reporter.index`) s tým istým zoznamom, odkaz naň je v záložke.
+
+Údaje idú z `GET /api/v1/site/requests` (nové polia `ref`, `updated_at`, `history`, `replies`, `rejection_reason`, opis
+v [docs/api-site.md](docs/api-site.md)). Staršia appka ich neposiela: zoznam sa ukáže ako predtým, bez histórie a bez čísla.
+
+**Ako sa volá appka:**
+
+- Nikdy pri vykreslení stránky webu. Tlačidlo si po načítaní stránky pýta zoznam od servera webu
+  (`GET <prefix>/moje/data`, rovnaké `web`, `auth` a gate ako ostatné routy balíčka); podpis robí server, tajný kľúč sa do
+  prehliadača nedostane. Chyba sa pri tom ticho ignoruje a stránku nespomalí.
+- Odpoveď sa ukladá **pre každého používateľa** do cache webu na **15 minút**. Nové hlásenie cache zneplatní.
+- Po chybe alebo 429 sa appka najbližších **15 minút** nevolá; ukáže sa posledná známa kópia (s upozornením) alebo, ak
+  žiadna nie je, krátka hláška.
+- Texty z appky sa v prehliadači vkladajú iba ako text (nikdy ako HTML).
+
+**Čo je „nové“:** hlásenie, ktorého `updated_at` je novšie než to, čo používateľ videl pri poslednom otvorení zoznamu.
+Hlásenie, ktoré používateľ ešte v zozname nevidel, sa počíta od vzniku (zmena do 60 s od vzniku nie je novinka,
+appka v tom čase ukladá prílohy). Čo používateľ videl, sa pamätá v **cache webu** (`Cache::forever`, kľúč podľa ID
+a e-mailu používateľa): pri `cache:clear` sa zobrazia znova ako nové. Na webe preto musí byť perzistentný cache driver
+(`file`, `redis`, `database`…), nie `array` ani `null` (inak sa appka volá pri každom zobrazení a čísla nefungujú).
 
 ## Limity príloh
 
@@ -177,7 +201,8 @@ Pri 401 je v logu napr. `invalid_key` (kľúč zrušený alebo zlý), `invalid_s
 `stale_timestamp` (nesprávny čas na serveri webu, povolený rozdiel je ±300 s).
 
 Hlásenie (POST) sa pri chybe **neopakuje**: appka ho mohla už uložiť a vzniklo by duplicitné hlásenie. Výpis „Moje
-hlásenia“ (GET) sa raz zopakuje s novým nonce a časom.
+hlásenia“ (GET) sa raz zopakuje s novým nonce a časom; ak zlyhá aj to, ukáže sa posledná známa kópia alebo hláška
+„Hlásenia sa teraz nepodarilo načítať, skúste to neskôr.“ a ďalší pokus je najskôr o 15 minút.
 
 ## Testy
 

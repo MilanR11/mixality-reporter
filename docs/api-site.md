@@ -266,12 +266,34 @@ Vráti najviac 50 najnovších hlásení z webu, ktoré v **projekte tohto kľú
 písmen). Nevrátia sa požiadavky z portálu, ručne zapísané ani cudzích nahlasovateľov či projektov.
 
 ```json
-{ "requests": [ { "title": "Nefunguje formulár", "status": "received", "status_label": "Prijatá", "created_at": "2026-12-13T12:00:00+00:00" } ] }
+{ "requests": [ {
+  "ref": "H-123",
+  "title": "Nefunguje formulár",
+  "status": "rejected",
+  "status_label": "Zamietnutá",
+  "created_at": "2026-12-13T12:00:00+00:00",
+  "updated_at": "2026-12-15T09:30:00+00:00",
+  "history": [
+    { "at": "2026-12-13T12:00:00+00:00", "status": "received", "status_label": "Prijatá" },
+    { "at": "2026-12-15T09:30:00+00:00", "status": "rejected", "status_label": "Zamietnutá" }
+  ],
+  "replies": [ { "at": "2026-12-14T08:30:00+00:00", "text": "Pozrieme sa na to." } ],
+  "rejection_reason": "Mimo rozsahu zmluvy"
+} ] }
 ```
 
 Iba **zákaznícky** pohľad: `title`, `status` (`received`, `awaiting_customer`, `planned`, `in_progress`, `delivered`,
-`rejected`), `status_label` (text pre zákazníka) a `created_at` (ISO 8601). Žiadne id, text hlásenia, priorita, dôvod
-zamietnutia, správy ani interné poznámky. Chýbajúci alebo neplatný `email` → 422.
+`rejected`), `status_label` (text pre zákazníka), `created_at` (ISO 8601) a od verzie balíčka 0.3.0 aj `ref` (označenie
+hlásenia), `updated_at` (posledná zmena hlásenia), `history` (zmeny stavu s dátumom), `replies` (odpovede zákazníkovi)
+a `rejection_reason` (dôvod zamietnutia, inak `null`). Žiadna priorita ani interné poznámky. Chýbajúci alebo neplatný
+`email` → 422.
+
+Staršia appka nové polia (`ref`, `updated_at`, `history`, `replies`, `rejection_reason`) neposiela. Balíček s tým
+počíta: zoznam sa ukáže bez histórie a bez čísla noviniek.
+
+**Používanie balíčkom:** volanie sa nerobí pri vykreslení stránky webu, ale až keď si prehliadač pýta zoznam od servera
+webu. Server webu odpoveď ukladá pre používateľa do cache na 15 minút (nové hlásenie cache zneplatní). Po chybe alebo
+429 appku najbližších 15 minút nevolá a ukazuje poslednú známu kópiu. Pri 5xx a sieťovej chybe sa GET raz zopakuje.
 
 ## Chyby
 

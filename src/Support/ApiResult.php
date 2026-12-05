@@ -9,7 +9,7 @@ final class ApiResult
 {
     /**
      * @param  array<string, list<string>>  $errors  field => messages (422 only)
-     * @param  list<array{title: string, status: string, status_label: string, created_at: string}>  $requests
+     * @param  list<array<string, mixed>>  $requests
      */
     public function __construct(
         public readonly bool $ok,

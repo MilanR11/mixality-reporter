@@ -26,11 +26,37 @@
 .mxr-shot-preview{display:flex;align-items:flex-start;gap:.5rem}
 .mxr-shot-preview[hidden]{display:none}
 .mxr-shot-preview img{max-width:12rem;max-height:8rem;border:1px solid #9ca3af;border-radius:.3rem}
+.mxr-open{overflow:visible}
+.mxr-badge{position:absolute;top:-.45rem;right:-.3rem;box-sizing:border-box;min-width:1.35rem;height:1.35rem;padding:0 .35rem;border-radius:999px;background:#dc2626;color:#fff;font:700 12px/1.35rem system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.mxr-badge[hidden]{display:none}
+.mxr-tabs{display:flex;gap:.25rem;padding:.75rem 1.25rem 0;border-bottom:1px solid #e5e7eb}
+.mxr-tab{margin-bottom:-1px;padding:.55rem .9rem;border:1px solid transparent;border-bottom:0;border-radius:.4rem .4rem 0 0;background:none;color:#4b5563;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}
+.mxr-tab[aria-selected=true]{border-color:#e5e7eb;background:#fff;color:#111827}
+.mxr-form[hidden],.mxr-panel[hidden]{display:none}
+.mxr-panel{display:flex;flex-direction:column;gap:.75rem;padding:1.25rem}
+@media (max-width:520px){
+.mxr-dialog{width:calc(100vw - 1rem);max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem)}
+.mxr-form,.mxr-panel{padding:1rem}
+.mxr-tabs{padding:.5rem 1rem 0}
+.mxr-tab{flex:1;min-height:2.75rem}
+.mxr-label input[type=text],.mxr-label select,.mxr-label textarea{font-size:16px}
+.mxr-btn{min-height:2.75rem}
+.mxr-actions{flex-direction:column-reverse}
+.mxr-open{right:.75rem;bottom:.75rem;max-width:calc(100vw - 1.5rem)}
+}
 </style>
 @endonce
+@if ($myReportsUrl)
+    @include('mixality-reporter::partials.reports-assets')
+@endif
 
 <div data-mxr-root
      data-action="{{ $action }}"
+     @if ($myReportsUrl)
+     data-reports-url="{{ $reportsDataUrl }}"
+     data-seen-url="{{ $reportsSeenUrl }}"
+     data-csrf="{{ csrf_token() }}"
+     @endif
      data-max-files="{{ $maxFiles }}"
      data-max-file-bytes="{{ $maxFileBytes }}"
      data-max-total-bytes="{{ $maxTotalBytes }}"
@@ -49,10 +75,25 @@
          'screenshot_failed' => $t('screenshot_failed'),
          'screenshot_alt' => $t('screenshot_alt'),
          'screenshot_remove' => $t('screenshot_remove'),
+         'new' => $t('my_reports.new'),
+         'number' => $t('my_reports.number'),
+         'history' => $t('my_reports.history'),
+         'replies' => $t('my_reports.replies'),
+         'rejection' => $t('my_reports.rejection'),
+         'empty' => $t('my_reports.empty'),
+         'unavailable' => $t('my_reports.unavailable'),
+         'loading' => $t('my_reports.loading'),
+         'news_badge' => $t('news_badge', ['count' => ':count']),
      ], JSON_UNESCAPED_UNICODE) }}">
-    <button type="button" class="mxr-open" data-mxr-open>{{ $t('button') }}</button>
+    <button type="button" class="mxr-open" data-mxr-open>{{ $t('button') }}@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge role="img" hidden></span>@endif</button>
 
     <dialog class="mxr-dialog" data-mxr-dialog>
+        @if ($myReportsUrl)
+            <div class="mxr-tabs" role="tablist">
+                <button type="button" class="mxr-tab" role="tab" aria-selected="true" data-mxr-tab="report">{{ $t('tab_report') }}</button>
+                <button type="button" class="mxr-tab" role="tab" aria-selected="false" data-mxr-tab="mine">{{ $t('tab_mine') }}</button>
+            </div>
+        @endif
         <form class="mxr-form" method="dialog" data-mxr-form enctype="multipart/form-data" novalidate>
             @csrf
             <input type="hidden" name="page_url" value="{{ url()->full() }}" data-mxr-page-url>
@@ -90,15 +131,21 @@
 
             <p class="mxr-msg" role="status" data-mxr-message hidden></p>
 
-            @if ($myReportsUrl)
-                <a class="mxr-link" href="{{ $myReportsUrl }}">{{ $t('my_reports_link') }}</a>
-            @endif
-
             <div class="mxr-actions">
                 <button type="button" class="mxr-btn mxr-secondary" data-mxr-close>{{ $t('close') }}</button>
                 <button type="submit" class="mxr-btn" data-mxr-submit>{{ $t('send') }}</button>
             </div>
         </form>
+        @if ($myReportsUrl)
+            <div class="mxr-panel" role="tabpanel" data-mxr-panel="mine" hidden>
+                <h2 class="mxr-h">{{ $t('my_reports.title') }}</h2>
+                <div data-mxr-list aria-live="polite"></div>
+                <a class="mxr-link" href="{{ $myReportsUrl }}">{{ $t('my_reports.open_page') }}</a>
+                <div class="mxr-actions">
+                    <button type="button" class="mxr-btn mxr-secondary" data-mxr-close>{{ $t('close') }}</button>
+                </div>
+            </div>
+        @endif
     </dialog>
 </div>
 
@@ -182,13 +229,73 @@
             }
         }
 
+        // --- Tabs and "My reports" (only when the site turned my_reports on) ---
+        var reportsUrl = root.dataset.reportsUrl || '';
+        var badge = root.querySelector('[data-mxr-badge]');
+        var tabs = root.querySelectorAll('[data-mxr-tab]');
+        var panel = root.querySelector('[data-mxr-panel="mine"]');
+        var listBox = root.querySelector('[data-mxr-list]');
+
+        function setBadge(count) {
+            if (!badge) { return; }
+            if (count > 0) {
+                badge.textContent = count > 99 ? '99+' : String(count);
+                badge.setAttribute('aria-label', (msg.news_badge || '').replace(':count', count));
+                badge.title = badge.getAttribute('aria-label');
+                badge.hidden = false;
+            } else {
+                badge.hidden = true;
+            }
+        }
+
+        function selectTab(name) {
+            if (!panel) { return; }
+            form.hidden = name !== 'report';
+            panel.hidden = name !== 'mine';
+            Array.prototype.forEach.call(tabs, function (tab) {
+                tab.setAttribute('aria-selected', tab.dataset.mxrTab === name ? 'true' : 'false');
+            });
+            if (name === 'mine') { openList(); }
+        }
+
+        // Opening the list: load (the site answers from its cache), draw, then everything counts as seen.
+        function openList() {
+            listBox.textContent = msg.loading;
+            window.mxrReports.load(reportsUrl).then(function (data) {
+                window.mxrReports.render(listBox, data, msg);
+                if (data && data.ok) {
+                    setBadge(0);
+                    window.mxrReports.markSeen(root.dataset.seenUrl, root.dataset.csrf);
+                }
+            });
+        }
+
+        if (reportsUrl && panel) {
+            Array.prototype.forEach.call(tabs, function (tab) {
+                tab.addEventListener('click', function () { selectTab(tab.dataset.mxrTab); });
+            });
+
+            // Never while the page renders: only after it has loaded, and a failure is silent.
+            var fetchBadge = function () {
+                setTimeout(function () {
+                    window.mxrReports.load(reportsUrl).then(function (data) {
+                        if (data && data.ok) { setBadge(parseInt(data.new_count, 10) || 0); }
+                    });
+                }, 300);
+            };
+            if (document.readyState === 'complete') { fetchBadge(); } else { window.addEventListener('load', fetchBadge); }
+        }
+
         root.querySelector('[data-mxr-open]').addEventListener('click', function () {
             // The page link is filled in from the current page every time the window opens.
             form.querySelector('[data-mxr-page-url]').value = window.location.href;
             box.hidden = true;
+            selectTab('report');
             dialog.showModal();
         });
-        root.querySelector('[data-mxr-close]').addEventListener('click', function () { dialog.close(); });
+        Array.prototype.forEach.call(root.querySelectorAll('[data-mxr-close]'), function (button) {
+            button.addEventListener('click', function () { dialog.close(); });
+        });
 
         // --- Screenshot (only where the browser can do it; not on phones) ---
         function clearShot() {

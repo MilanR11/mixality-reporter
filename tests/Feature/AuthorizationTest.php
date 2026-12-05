@@ -56,6 +56,8 @@ class AuthorizationTest extends TestCase
     public function test_my_reports_page_is_off_by_default(): void
     {
         $this->assertFalse(Route::has('mixality-reporter.index'));
+        $this->assertFalse(Route::has('mixality-reporter.data'));
+        $this->assertFalse(Route::has('mixality-reporter.seen'));
         $this->assertTrue(Route::has('mixality-reporter.store'));
     }
 
