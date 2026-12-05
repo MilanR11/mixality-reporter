@@ -1,0 +1,42 @@
+<?php
+
+namespace Mixality\Reporter\View\Components;
+
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\View\Component;
+use Mixality\Reporter\Support\Limits;
+use Mixality\Reporter\Support\Text;
+
+class Button extends Component
+{
+    /**
+     * Rendered only for a logged-in user who passes the gate and only when the package is configured.
+     */
+    public function shouldRender(): bool
+    {
+        return auth()->check()
+            && Gate::allows((string) config('mixality-reporter.gate', 'mixality-report'))
+            && filled(config('mixality-reporter.url'))
+            && filled(config('mixality-reporter.key'))
+            && filled(config('mixality-reporter.secret'));
+    }
+
+    public function render()
+    {
+        $myReportsUrl = config('mixality-reporter.my_reports') && Route::has('mixality-reporter.index')
+            ? route('mixality-reporter.index')
+            : null;
+
+        return view('mixality-reporter::components.button', [
+            'action' => route('mixality-reporter.store'),
+            'kinds' => Limits::KINDS,
+            'maxFiles' => Limits::MAX_FILES,
+            'maxFileBytes' => Limits::MAX_FILE_BYTES,
+            'maxTotalBytes' => Limits::MAX_TOTAL_BYTES,
+            'extensions' => Limits::EXTENSIONS,
+            'myReportsUrl' => $myReportsUrl,
+            't' => fn (string $key, array $replace = []) => Text::get($key, $replace),
+        ]);
+    }
+}

@@ -1,0 +1,328 @@
+<?php
+
+namespace Mixality\Reporter\Http\Controllers;
+
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Log;
+use Mixality\Reporter\Support\ApiResult;
+use Mixality\Reporter\Support\Client;
+use Mixality\Reporter\Support\Limits;
+use Mixality\Reporter\Support\Text;
+use Throwable;
+
+class ReportController extends Controller
+{
+    public function __construct(private readonly Client $client)
+    {
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        try {
+            return $this->handleStore($request);
+        } catch (Throwable $e) {
+            // The package must never take the site down; log only the class name.
+            Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
+
+            return $this->json(false, Text::get('unavailable'), 503);
+        }
+    }
+
+    public function index(Request $request)
+    {
+        if (! config('mixality-reporter.my_reports')) {
+            abort(404);
+        }
+
+        $email = $this->reporter($request->user())['email'] ?? null;
+        $requests = [];
+        $error = null;
+
+        if ($email === null) {
+            $error = Text::get('no_email');
+        } else {
+            try {
+                $result = $this->client->myRequests($email);
+            } catch (Throwable) {
+                $result = new ApiResult(false, exceptionClass: 'Throwable');
+            }
+
+            if ($result->ok) {
+                $requests = $result->requests;
+            } else {
+                $this->logFailure($result);
+                $error = $this->describe($result)[1];
+            }
+        }
+
+        return response()->view('mixality-reporter::my-reports', [
+            'requests' => $requests,
+            'error' => $error,
+            'timezone' => config('app.timezone'),
+        ]);
+    }
+
+    private function handleStore(Request $request): JsonResponse
+    {
+        // Reporter identity comes only from the logged-in user, never from the form.
+        $reporter = $this->reporter($request->user());
+        if ($reporter === null) {
+            return $this->json(false, Text::get('no_email'), 403);
+        }
+
+        [$data, $files, $errors] = $this->validated($request);
+        if ($errors !== []) {
+            return $this->json(false, Text::get('invalid'), 422, $errors);
+        }
+
+        $result = $this->client->submit($data + $reporter, $files);
+
+        if ($result->ok) {
+            return $this->json(true, Text::get('success'), 201);
+        }
+
+        $this->logFailure($result);
+        [$status, $message, $fieldErrors] = $this->describe($result);
+
+        return $this->json(false, $message, $status, $fieldErrors);
+    }
+
+    /**
+     * @return array{name: string, email: string}|null
+     */
+    private function reporter(?Authenticatable $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        $email = trim((string) data_get($user, 'email'));
+        if ($email === '') {
+            return null;
+        }
+
+        $name = trim((string) data_get($user, 'name'));
+
+        return [
+            'name' => mb_substr($name !== '' ? $name : $email, 0, 255),
+            'email' => $email,
+        ];
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: list<array{name: string, content: string}>, 2: array<string, list<string>>}
+     */
+    private function validated(Request $request): array
+    {
+        $errors = [];
+
+        $kind = (string) $request->input('kind');
+        if (! in_array($kind, Limits::KINDS, true)) {
+            $errors['kind'][] = Text::get('validation.kind_invalid');
+        }
+
+        $title = trim((string) $request->input('title'));
+        if ($title === '') {
+            $errors['title'][] = Text::get('validation.title_required');
+        } elseif (mb_strlen($title) > Limits::MAX_TITLE) {
+            $errors['title'][] = Text::get('validation.title_max', ['max' => Limits::MAX_TITLE]);
+        }
+
+        $text = (string) $request->input('text');
+        if (trim($text) === '') {
+            $errors['text'][] = Text::get('validation.text_required');
+        } elseif (mb_strlen($text) > Limits::MAX_TEXT) {
+            $errors['text'][] = Text::get('validation.text_max', ['max' => Limits::MAX_TEXT]);
+        }
+
+        $pageUrl = trim((string) $request->input('page_url'));
+        if (! $this->validUrl($pageUrl)) {
+            $pageUrl = $this->validUrl($request->headers->get('referer') ?? '') ? $request->headers->get('referer') : null;
+        }
+
+        [$files, $fileErrors] = $this->files($request);
+
+        return [
+            ['kind' => $kind, 'title' => $title, 'text' => $text, 'page_url' => $pageUrl],
+            $files,
+            $errors + $fileErrors,
+        ];
+    }
+
+    /**
+     * @return array{0: list<array{name: string, content: string}>, 1: array<string, list<string>>}
+     */
+    private function files(Request $request): array
+    {
+        $uploaded = $request->file('files') ?? [];
+        $uploaded = is_array($uploaded) ? array_values($uploaded) : [$uploaded];
+        $uploaded = array_values(array_filter($uploaded, fn ($f) => $f instanceof UploadedFile));
+
+        $errors = [];
+        $files = [];
+
+        if (count($uploaded) > Limits::MAX_FILES) {
+            $errors['files'][] = Text::get('validation.files_max', ['max' => Limits::MAX_FILES]);
+
+            return [[], $errors];
+        }
+
+        $total = 0;
+        foreach ($uploaded as $file) {
+            $name = $this->fileName($file);
+
+            if (! $file->isValid()) {
+                $errors['files'][] = Text::get('validation.file_invalid', ['name' => $name]);
+
+                continue;
+            }
+
+            $size = (int) $file->getSize();
+            $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+            if ($size > Limits::MAX_FILE_BYTES) {
+                $errors['files'][] = Text::get('validation.file_size', ['name' => $name, 'max' => Limits::MAX_FILE_BYTES / 1024 / 1024]);
+
+                continue;
+            }
+            if (! in_array($extension, Limits::EXTENSIONS, true)) {
+                $errors['files'][] = Text::get('validation.file_type', ['name' => $name]);
+
+                continue;
+            }
+
+            $content = (string) file_get_contents($file->getRealPath());
+            if ($this->looksLikeSvgOrHtml($content)) {
+                $errors['files'][] = Text::get('validation.file_content', ['name' => $name]);
+
+                continue;
+            }
+
+            $total += strlen($content);
+            $files[] = ['name' => $name, 'content' => $content];
+        }
+
+        if ($total > Limits::MAX_TOTAL_BYTES) {
+            $errors['files'][] = Text::get('validation.files_total', ['max' => Limits::MAX_TOTAL_BYTES / 1024 / 1024]);
+        }
+
+        return [$files, $errors];
+    }
+
+    /**
+     * Base name without control characters, at most 200 characters, extension kept.
+     */
+    private function fileName(UploadedFile $file): string
+    {
+        $name = basename(str_replace('\\', '/', (string) $file->getClientOriginalName()));
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $name));
+
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if ($name === '' || $name === '.'.$extension) {
+            $name = 'priloha'.($extension !== '' ? '.'.$extension : '');
+        }
+
+        if (mb_strlen($name) > Limits::MAX_FILE_NAME) {
+            $suffix = $extension !== '' ? '.'.$extension : '';
+            $name = mb_substr(pathinfo($name, PATHINFO_FILENAME), 0, Limits::MAX_FILE_NAME - mb_strlen($suffix)).$suffix;
+        }
+
+        return $name;
+    }
+
+    private function looksLikeSvgOrHtml(string $content): bool
+    {
+        $head = strtolower(substr($content, 0, 4096));
+
+        if (preg_match('/<\s*(svg|html|!doctype\s+html)\b/', $head)) {
+            return true;
+        }
+
+        if (function_exists('finfo_buffer')) {
+            $mime = (string) finfo_buffer(finfo_open(FILEINFO_MIME_TYPE), $content);
+
+            return in_array($mime, ['image/svg+xml', 'text/html'], true);
+        }
+
+        return false;
+    }
+
+    private function validUrl(string $url): bool
+    {
+        if ($url === '' || strlen($url) > Limits::MAX_URL) {
+            return false;
+        }
+
+        return in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)
+            && filter_var($url, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
+     * Maps a failure to [http status, Slovak message, field errors]. Never 500 and never raw app text.
+     *
+     * @return array{0: int, 1: string, 2: array<string, list<string>>}
+     */
+    private function describe(ApiResult $result): array
+    {
+        if ($result->notConfigured) {
+            return [503, Text::get('not_configured'), []];
+        }
+
+        return match (true) {
+            $result->status === 401 => [502, Text::get('link_misconfigured'), []],
+            $result->status === 422 => [422, Text::get('invalid'), $this->fieldErrors($result->errors)],
+            $result->status === 429 && $result->errorCode === 'site_storage_limit' => [429, Text::get('storage_limit'), []],
+            $result->status === 429 => [429, Text::get('rate_limited'), []],
+            default => [503, Text::get('unavailable'), []],
+        };
+    }
+
+    /**
+     * Texts of the app are not passed on; only the names of the fields are mapped to Slovak.
+     *
+     * @param  array<string, list<string>>  $errors
+     * @return array<string, list<string>>
+     */
+    private function fieldErrors(array $errors): array
+    {
+        $out = [];
+        foreach (array_keys($errors) as $field) {
+            $key = str_starts_with($field, 'files.') ? 'file' : str_replace('.', '_', $field);
+            $label = Text::get('fields.'.$key);
+            $label = str_starts_with($label, 'fields.') ? Text::get('validation.generic') : $label;
+            $out[$field] = [$label.': '.Text::get('validation.generic')];
+        }
+
+        return $out;
+    }
+
+    private function logFailure(ApiResult $result): void
+    {
+        $code = $result->errorCode !== null && preg_match('/^[a-z_]{1,40}$/', $result->errorCode) ? $result->errorCode : null;
+
+        // Status, error code and exception class only: no messages, headers, payload or secret.
+        Log::warning('mixality-reporter: odoslanie zlyhalo', [
+            'status' => $result->status,
+            'error' => $code,
+            'exception' => $result->exceptionClass,
+            'not_configured' => $result->notConfigured,
+        ]);
+    }
+
+    /**
+     * @param  array<string, list<string>>  $errors
+     */
+    private function json(bool $ok, string $message, int $status, array $errors = []): JsonResponse
+    {
+        $body = ['ok' => $ok, 'message' => $message];
+        if ($errors !== []) {
+            $body['errors'] = $errors;
+        }
+
+        return response()->json($body, $status);
+    }
+}
