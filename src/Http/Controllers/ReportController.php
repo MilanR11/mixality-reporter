@@ -12,12 +12,17 @@ use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Support\ApiResult;
 use Mixality\Reporter\Support\Client;
 use Mixality\Reporter\Support\Limits;
+use Mixality\Reporter\Support\MyReports;
 use Mixality\Reporter\Support\Text;
 use Throwable;
 
 class ReportController extends Controller
 {
-    public function __construct(private readonly Client $client, private readonly ContextBuilder $context)
+    public function __construct(
+        private readonly Client $client,
+        private readonly ContextBuilder $context,
+        private readonly MyReports $myReports,
+    )
     {
     }
 
@@ -33,38 +38,71 @@ class ReportController extends Controller
         }
     }
 
+    /**
+     * Page "My reports": only the shell. The list is loaded afterwards by the browser from data().
+     */
     public function index(Request $request)
+    {
+        $this->ensureEnabled();
+
+        return response()->view('mixality-reporter::my-reports', [
+            'error' => $this->reporter($request->user()) === null ? Text::get('no_email') : null,
+            'dataUrl' => route('mixality-reporter.data'),
+            'seenUrl' => route('mixality-reporter.seen'),
+        ]);
+    }
+
+    /**
+     * JSON of the list for the button and the page. Never 500; the app is called at most once per 15 minutes per user.
+     */
+    public function data(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+
+        try {
+            $reporter = $this->reporter($request->user());
+            if ($reporter === null) {
+                return $this->noStore(response()->json(['ok' => false, 'message' => Text::get('no_email'), 'requests' => [], 'new_count' => 0], 403));
+            }
+
+            $data = $this->myReports->present($request->user(), $reporter['email']);
+        } catch (Throwable $e) {
+            Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
+            $data = ['ok' => false, 'stale' => false, 'message' => Text::get('my_reports.unavailable'), 'requests' => [], 'new_count' => 0];
+        }
+
+        return $this->noStore(response()->json($data, $data['ok'] ? 200 : 503));
+    }
+
+    /**
+     * The user has opened the list: everything in it counts as seen.
+     */
+    public function seen(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+
+        try {
+            $reporter = $this->reporter($request->user());
+            if ($reporter !== null) {
+                $this->myReports->markSeen($request->user(), $reporter['email']);
+            }
+        } catch (Throwable $e) {
+            Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
+        }
+
+        return $this->noStore(response()->json(['ok' => true]));
+    }
+
+    private function ensureEnabled(): void
     {
         if (! config('mixality-reporter.my_reports')) {
             abort(404);
         }
+    }
 
-        $email = $this->reporter($request->user())['email'] ?? null;
-        $requests = [];
-        $error = null;
-
-        if ($email === null) {
-            $error = Text::get('no_email');
-        } else {
-            try {
-                $result = $this->client->myRequests($email);
-            } catch (Throwable) {
-                $result = new ApiResult(false, exceptionClass: 'Throwable');
-            }
-
-            if ($result->ok) {
-                $requests = $result->requests;
-            } else {
-                $this->logFailure($result);
-                $error = $this->describe($result)[1];
-            }
-        }
-
-        return response()->view('mixality-reporter::my-reports', [
-            'requests' => $requests,
-            'error' => $error,
-            'timezone' => config('app.timezone'),
-        ]);
+    private function noStore(JsonResponse $response): JsonResponse
+    {
+        return $response->header('Cache-Control', 'no-store, private')->header('X-Content-Type-Options', 'nosniff');
     }
 
     private function handleStore(Request $request): JsonResponse
@@ -85,6 +123,10 @@ class ReportController extends Controller
         $result = $this->client->submit($data + $reporter + ['context' => $context], $files);
 
         if ($result->ok) {
+            if (config('mixality-reporter.my_reports')) {
+                $this->myReports->forgetFresh($request->user(), $reporter['email']);
+            }
+
             return $this->json(true, Text::get('success'), 201);
         }
 

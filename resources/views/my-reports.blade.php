@@ -5,49 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ \Mixality\Reporter\Support\Text::get('my_reports.title') }}</title>
     <style>
-        body{margin:0;padding:2rem 1rem;font:15px/1.5 system-ui,sans-serif;color:#111827;background:#f9fafb}
+        body{margin:0;padding:1.5rem 1rem;font:15px/1.5 system-ui,sans-serif;color:#111827;background:#f9fafb}
         main{max-width:48rem;margin:0 auto}
-        table{width:100%;border-collapse:collapse;background:#fff}
-        th,td{padding:.6rem .75rem;border-bottom:1px solid #e5e7eb;text-align:left}
-        .err{padding:.6rem .75rem;border-radius:.4rem;background:#fee2e2;color:#7f1d1d}
+        h1{font-size:1.4rem;margin:0 0 1rem}
+        .mxr-back{display:inline-block;padding:.5rem 0}
     </style>
+    @include('mixality-reporter::partials.reports-assets')
 </head>
 <body>
-<main>
+<main data-mxr-page
+      data-data-url="{{ $dataUrl }}"
+      data-seen-url="{{ $seenUrl }}"
+      data-csrf="{{ csrf_token() }}"
+      data-messages="{{ json_encode([
+          'new' => \Mixality\Reporter\Support\Text::get('my_reports.new'),
+          'number' => \Mixality\Reporter\Support\Text::get('my_reports.number'),
+          'history' => \Mixality\Reporter\Support\Text::get('my_reports.history'),
+          'replies' => \Mixality\Reporter\Support\Text::get('my_reports.replies'),
+          'rejection' => \Mixality\Reporter\Support\Text::get('my_reports.rejection'),
+          'empty' => \Mixality\Reporter\Support\Text::get('my_reports.empty'),
+          'unavailable' => \Mixality\Reporter\Support\Text::get('my_reports.unavailable'),
+      ], JSON_UNESCAPED_UNICODE) }}">
     <h1>{{ \Mixality\Reporter\Support\Text::get('my_reports.title') }}</h1>
 
     @if ($error)
-        <p class="err">{{ $error }}</p>
-    @elseif (count($requests) === 0)
-        <p>{{ \Mixality\Reporter\Support\Text::get('my_reports.empty') }}</p>
+        <p class="mxr-note mxr-bad">{{ $error }}</p>
     @else
-        <table>
-            <thead>
-            <tr>
-                <th>{{ \Mixality\Reporter\Support\Text::get('my_reports.name') }}</th>
-                <th>{{ \Mixality\Reporter\Support\Text::get('my_reports.status') }}</th>
-                <th>{{ \Mixality\Reporter\Support\Text::get('my_reports.date') }}</th>
-            </tr>
-            </thead>
-            <tbody>
-            @foreach ($requests as $row)
-                <tr>
-                    <td>{{ $row['title'] }}</td>
-                    <td>{{ $row['status_label'] }}</td>
-                    <td>
-                        @php
-                            try { $date = \Illuminate\Support\Carbon::parse($row['created_at'])->setTimezone($timezone)->format('d.m.Y H:i'); }
-                            catch (\Throwable) { $date = ''; }
-                        @endphp
-                        {{ $date }}
-                    </td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
+        <div data-mxr-list>
+            <p>{{ \Mixality\Reporter\Support\Text::get('my_reports.loading') }}</p>
+        </div>
+        <noscript><p class="mxr-note mxr-bad">{{ \Mixality\Reporter\Support\Text::get('my_reports.no_js') }}</p></noscript>
     @endif
 
-    <p><a href="{{ url()->previous() }}">{{ \Mixality\Reporter\Support\Text::get('my_reports.back') }}</a></p>
+    <p><a class="mxr-back" href="{{ url()->previous() }}">{{ \Mixality\Reporter\Support\Text::get('my_reports.back') }}</a></p>
 </main>
+@unless ($error)
+<script>
+(function () {
+    var root = document.querySelector('[data-mxr-page]');
+    var box = root.querySelector('[data-mxr-list]');
+    var msg = JSON.parse(root.dataset.messages || '{}');
+    // Opening the page = opening the list: after drawing, everything counts as seen.
+    window.mxrReports.load(root.dataset.dataUrl).then(function (data) {
+        window.mxrReports.render(box, data, msg);
+        if (data && data.ok) { window.mxrReports.markSeen(root.dataset.seenUrl, root.dataset.csrf); }
+    });
+})();
+</script>
+@endunless
 </body>
 </html>

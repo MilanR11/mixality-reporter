@@ -10,6 +10,7 @@ use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Context\ErrorLog;
 use Mixality\Reporter\Http\Controllers\ReportController;
 use Mixality\Reporter\Support\Client;
+use Mixality\Reporter\Support\MyReports;
 use Throwable;
 
 class ReporterServiceProvider extends ServiceProvider
@@ -18,6 +19,7 @@ class ReporterServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/mixality-reporter.php', 'mixality-reporter');
         $this->app->singleton(Client::class);
+        $this->app->singleton(MyReports::class);
         $this->app->singleton(ContextBuilder::class);
     }
 
@@ -68,6 +70,8 @@ class ReporterServiceProvider extends ServiceProvider
 
                 if (config('mixality-reporter.my_reports')) {
                     Route::get('/moje', [ReportController::class, 'index'])->name('mixality-reporter.index');
+                    Route::get('/moje/data', [ReportController::class, 'data'])->name('mixality-reporter.data');
+                    Route::post('/moje/seen', [ReportController::class, 'seen'])->name('mixality-reporter.seen');
                 }
             });
     }

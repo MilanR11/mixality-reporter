@@ -21,7 +21,9 @@ return [
     'send' => 'Odoslať',
     'sending' => 'Odosielam…',
     'close' => 'Zavrieť',
-    'my_reports_link' => 'Moje hlásenia',
+    'tab_report' => 'Nahlásiť',
+    'tab_mine' => 'Moje hlásenia',
+    'news_badge' => 'Zmeny v hláseniach: :count',
 
     // Answers
     'success' => 'Ďakujeme, hlásenie bolo odoslané.',
@@ -73,5 +75,15 @@ return [
         'status' => 'Stav',
         'date' => 'Dátum',
         'back' => 'Späť',
+        'loading' => 'Načítavam…',
+        'unavailable' => 'Hlásenia sa teraz nepodarilo načítať, skúste to neskôr.',
+        'stale' => 'Aktuálny stav sa teraz nepodarilo načítať, ukazujeme posledný známy.',
+        'no_js' => 'Na zobrazenie hlásení zapnite JavaScript.',
+        'new' => 'Nové',
+        'number' => 'Číslo hlásenia',
+        'history' => 'História stavov',
+        'replies' => 'Odpovede',
+        'rejection' => 'Dôvod zamietnutia',
+        'open_page' => 'Otvoriť na samostatnej stránke',
     ],
 ];

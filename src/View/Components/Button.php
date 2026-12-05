@@ -37,6 +37,8 @@ class Button extends Component
             'maxTotalBytes' => Limits::MAX_TOTAL_BYTES,
             'extensions' => Limits::EXTENSIONS,
             'myReportsUrl' => $myReportsUrl,
+            'reportsDataUrl' => $myReportsUrl ? route('mixality-reporter.data') : null,
+            'reportsSeenUrl' => $myReportsUrl ? route('mixality-reporter.seen') : null,
             'pageToken' => PageToken::make(request(), auth()->user()),
             'screenshotName' => Limits::SCREENSHOT_NAME,
             't' => fn (string $key, array $replace = []) => Text::get($key, $replace),
