@@ -24,5 +24,13 @@ final class Limits
 
     public const MAX_FILE_NAME = 200;
 
+    // The app accepts context up to 16 KB; the package keeps a reserve.
+    public const MAX_CONTEXT_BYTES = 15 * 1024;
+
+    // Whole payload limit of the app is 64 kB; the context is dropped above this safety margin.
+    public const MAX_PAYLOAD_BYTES = 60000;
+
+    public const SCREENSHOT_NAME = 'snimka-obrazovky';
+
     public const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'txt', 'zip', 'doc', 'docx', 'xls', 'xlsx', 'mp4', 'mov', 'webm'];
 }

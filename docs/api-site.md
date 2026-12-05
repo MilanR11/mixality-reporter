@@ -177,6 +177,64 @@ printf '%s\n%s\n%s\n%s\n%s' POST /api/v1/site/requests 1790000000 k3J9xQ2mVb7LtR
 | `reporter.name` | povinné, najviac 255 znakov |
 | `reporter.email` | povinné, platný e-mail; ukladá sa malými písmenami |
 | `files` | nepovinné pole, najviac 5 položiek; každá `name` (povinné, najviac 200 znakov) a `sha256` (hex malými písmenami) |
+| `context` | nepovinné, objekt, najviac 16 KB (JSON) a hĺbka 4; neznáme kľúče sa zahodia; opis nižšie |
+
+### Pole `context`
+
+Technické údaje, ktoré pomôžu zistiť, kde na webe používateľ bol a čo sa pokazilo. Balíček ho posiela od verzie 0.2.0,
+v payloade je **na konci** (za `files`), takže starý payload je jeho čistý prefix a podpis sa počíta rovnako ako doteraz
+(z celého reťazca `payload`). Pole je nepovinné a každý kľúč v ňom tiež: čo sa nedá zistiť, sa vynechá. Balíček drží JSON
+contextu pod 15 KB (appka prijíma do 16 KB); keď sa nezmestí, najprv sa skracuje `js_errors`, potom `server_errors`,
+potom `browser`. Hĺbka je najviac 3 (context → pole → položka → hodnota). Ak by celý payload presiahol 60 000 bajtov,
+balíček context vynechá. Starú appku pole `context` ticho ignoruje; appka ho doplní v úlohe #14 projektu Mixality app.
+
+| Kľúč | Typ, limit | Zdroj a význam |
+|---|---|---|
+| `route` | reťazec, ≤ 200 | server: názov routy **stránky**, z ktorej sa hlási (nie routy balíčka) |
+| `action` | reťazec, ≤ 200 | server: `Controller@metóda` tej stránky (pri closure route chýba) |
+| `method` | reťazec | server: HTTP metóda zobrazenia stránky (zvyčajne `GET`; odoslanie hlásenia je vždy `POST` a nič nehovorí) |
+| `app_version` | reťazec, ≤ 50 | server: `config('mixality-reporter.app_version')` (env `APP_VERSION`), inak 7 znakov hashu z `.git/HEAD`, inak chýba |
+| `laravel_version` | reťazec | server |
+| `php_version` | reťazec | server |
+| `package_version` | reťazec | server: verzia `mixality/reporter` z Composeru, ak je dostupná |
+| `user_role` | reťazec, ≤ 100 | server: výsledok invokable triedy z `config('mixality-reporter.role')`, inak chýba |
+| `server_errors` | pole najviac 5 × `{class, file, line, at}` | server: posledné výnimky **tohto používateľa** za 15 minút; `file` relatívne k `base_path()`, `at` ISO 8601; **bez správ výnimiek**, trace a hodnôt |
+| `js_errors` | pole najviac 5 × `{message, source, line, at}` | prehliadač: chyby `error` a `unhandledrejection` od načítania stránky; `message` ≤ 300 znakov, `source` bez query a hash |
+| `browser` | reťazec, ≤ 300 | prehliadač: `navigator.userAgent` |
+| `viewport` | `šírkaxvýška`, napr. `1280x720` | prehliadač |
+| `device` | `mobile`, `tablet`, `desktop` | prehliadač: šírka okna < 768 → mobile, < 1024 → tablet, od 1024 s `pointer:coarse` → tablet, inak desktop |
+| `locale` | reťazec, ≤ 35 | prehliadač: `navigator.language` |
+| `timezone` | reťazec, ≤ 64 | prehliadač: `Intl` |
+| `client_time` | ISO 8601, ≤ 40 | prehliadač: čas na zariadení |
+
+Route a action sú v stránke len ako zašifrovaný údaj a pri odoslaní sa overia (zlý alebo cudzí údaj = kľúče sa vynechajú),
+takže ich web nemôže podvrhnúť. Prehliadačové kľúče sú nedôveryhodné (používateľ ich môže zmeniť): balíček ich prepúšťa
+len cez prísny zoznam a nikdy nimi neprepíše serverové kľúče. **Nikdy sa neposielajú:** obsah formulárov stránky, cookies,
+session, localStorage, hlavičky požiadavky, hodnoty `.env`, správy výnimiek.
+
+```json
+{
+  "route": "kontakt.show",
+  "action": "App\\Http\\Controllers\\ContactController@show",
+  "method": "GET",
+  "app_version": "3f9c2ab",
+  "laravel_version": "12.4.0",
+  "php_version": "8.3.7",
+  "package_version": "0.2.0",
+  "user_role": "majiteľ",
+  "server_errors": [ { "class": "Illuminate\\Database\\QueryException", "file": "app/Http/Controllers/ContactController.php", "line": 42, "at": "2026-12-05T10:02:11+00:00" } ],
+  "js_errors": [ { "message": "x is not defined", "source": "https://web-zakaznika.sk/js/app.js", "line": 12, "at": "2026-12-05T10:03:40.123Z" } ],
+  "browser": "Mozilla/5.0 (…) Firefox/133.0",
+  "viewport": "1280x720",
+  "device": "desktop",
+  "locale": "sk-SK",
+  "timezone": "Europe/Bratislava",
+  "client_time": "2026-12-05T10:04:02.456Z"
+}
+```
+
+**Snímka obrazovky** nie je súčasť `context`: príde ako bežná príloha `snimka-obrazovky.png` (ak by mala nad 10 MB, balíček pošle
+JPEG `snimka-obrazovky.jpg`) a platia pre ňu rovnaké limity príloh ako vyššie (počíta sa do 5 súborov).
 
 **Prílohy** majú prísnejšie limity než portál: najviac **5 súborov** na hlásenie, každý najviac **10 MB**, a najviac **200 MB príloh
 na kľúč za posledných 24 hodín** (konštanty `SiteKey::MAX_FILES`, `MAX_FILE_KILOBYTES`, `DAILY_STORAGE_BYTES`; po prekročení

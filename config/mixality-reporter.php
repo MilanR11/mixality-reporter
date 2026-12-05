@@ -45,6 +45,19 @@ return [
     'locale' => 'sk',
 
     /*
+    | Version of the site sent with a report. Without a value the short hash from .git/HEAD is used
+    | (when the site has a .git folder), otherwise the version is left out.
+    */
+    'app_version' => env('APP_VERSION'),
+
+    /*
+    | Role of the reporter sent with a report: name of an invokable class with
+    | __invoke(Illuminate\Contracts\Auth\Authenticatable $user): ?string. Not a closure (config:cache).
+    | null = the role is not sent.
+    */
+    'role' => null,
+
+    /*
     | Enables the "My reports" page (GET <prefix>/moje).
     */
     'my_reports' => false,

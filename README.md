@@ -1,5 +1,7 @@
 # mixality/reporter
 
+Verzia **0.2.0** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
+
 Laravel balíček (Laravel 11–13, PHP ^8.2) na hlásenia z webu zákazníka do app.mixality.sk. Prihlásený používateľ,
 ktorému to web dovolí, cez tlačidlo na webe nahlási chybu, zmenu alebo otázku. Balíček hlásenie podpíše (HMAC-SHA256)
 a odošle zo servera webu na `POST https://app.mixality.sk/api/v1/site/requests`. Protokol je v [docs/api-site.md](docs/api-site.md).
@@ -24,7 +26,7 @@ Balíček je v privátnom repozitári. Pridajte ho ako `vcs` repozitár a nastav
 ```sh
 composer config repositories.mixality-reporter vcs <URL-PRIVATNEHO-REPOZITARA>
 composer config --auth github-oauth.github.com <TOKEN>     # alebo gitlab-token / http-basic podľa hostingu repozitára
-composer require mixality/reporter:dev-main                 # po vydaní tagu: mixality/reporter:^0.1
+composer require mixality/reporter:dev-main                 # po vydaní tagu: mixality/reporter:^0.2
 ```
 
 Token nikdy necommitujte: `composer config --auth` ho zapíše do `auth.json`, ktorý patrí do `.gitignore` webu
@@ -61,6 +63,29 @@ php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixal
 | `timeout` | `10` | sekundy (najviac 10) |
 | `locale` | `sk` | jazyk textov balíčka, nezávislý od `app.locale` webu |
 | `my_reports` | `false` | zapne stránku „Moje hlásenia“ |
+| `app_version` | `env('APP_VERSION')` | verzia webu, ktorá sa pošle s hlásením; bez hodnoty sa použije 7 znakov hashu z `.git/HEAD` (ak web má priečinok `.git`), inak sa verzia nepošle |
+| `role` | `null` | názov triedy, ktorá povie rolu nahlasovateľa (nižšie); `null` = rola sa nepošle |
+
+`role` je názov **invokable triedy**, nie closure (inak by nefungovalo `config:cache`):
+
+```php
+namespace App\Support;
+
+use Illuminate\Contracts\Auth\Authenticatable;
+
+class ReporterRole
+{
+    public function __invoke(Authenticatable $user): ?string
+    {
+        return $user->is_admin ? 'admin' : 'majiteľ';
+    }
+}
+
+// config/mixality-reporter.php
+'role' => \App\Support\ReporterRole::class,
+```
+
+Trieda sa vytvorí cez kontajner. Výnimka v nej alebo `null` znamená, že sa rola nepošle (hlásenie to nezablokuje).
 
 Konfigurácia je bez closures, takže `php artisan config:cache` aj `route:cache` fungujú. Po zmene `.env` alebo configu
 spustite `php artisan config:clear`.
@@ -84,7 +109,7 @@ Používateľ musí mať vyplnený e-mail (inak sa hlásenie nedá odoslať). An
 
 ## 6. Tlačidlo do layoutu
 
-Vložte komponent do hlavného layoutu tesne pred `</body>`:
+Vložte komponent do hlavného layoutu, čo najvyššie v `<body>` (JS chyby stránky sa zachytávajú až od chvíle, keď sa jeho skript vykoná):
 
 ```blade
 <x-mixality-reporter::button />
@@ -98,6 +123,31 @@ v komponente a používa triedy s predponou `mxr-`.
 Ak web používa prísnu Content-Security-Policy bez `unsafe-inline` (pre `style-src` a `script-src`), inline CSS a JS
 komponentu sa zablokujú; treba ich povoliť (nonce) alebo publikovať a upraviť views.
 
+## Čo sa posiela s hlásením
+
+Okrem druhu, názvu, popisu, odkazu na stránku, mena a e-mailu (z prihláseného používateľa) a príloh posiela balíček pole
+`context` (opis v [docs/api-site.md](docs/api-site.md)). Používateľ o tom vie: text v okne to hovorí.
+
+- **Server (PHP):** `route` a `action` stránky, z ktorej sa hlási (nie routy balíčka); v stránke sú iba zašifrované
+  (`Crypt::encryptString`) a pri odoslaní sa overia, takže ich nikto nepodvrhne, zlé alebo chýbajúce sa vynechajú;
+  `method` je HTTP metóda zobrazenia **stránky** (zvyčajne `GET`, odoslanie hlásenia je vždy `POST`);
+  `app_version`, `laravel_version`, `php_version`, `package_version`, `user_role` (z `role`) a `server_errors`:
+  posledných najviac 5 výnimiek **tohto používateľa** za 15 minút (iba trieda, súbor relatívne k `base_path()`, riadok a čas;
+  uložené v cache pod kľúčom podľa ID používateľa). Balíček sa na to sám zaregistruje do `reportable()` exception handlera.
+- **Prehliadač (vanilla JS v komponente):** `js_errors` (najviac 5 chýb `error` a `unhandledrejection` od načítania stránky),
+  `browser`, `viewport`, `device` (šírka < 768 px mobile, < 1024 px tablet, od 1024 px s `pointer:coarse` tablet, inak desktop),
+  `locale`, `timezone`, `client_time`. Prehliadačové údaje sú nedôveryhodné: server ich prijme iba cez prísny zoznam.
+- **Snímka obrazovky:** v okne je tlačidlo „Pridať snímku obrazovky“. Prehliadač sa sám opýta, čo chce používateľ zdieľať
+  (`getDisplayMedia`, vyžaduje HTTPS), balíček z toho vezme jeden obrázok (najviac 1920 px na šírku, PNG; nad 10 MB JPEG),
+  hneď zastaví zdieľanie a ukáže náhľad s možnosťou odstrániť. Odíde ako príloha `snimka-obrazovky.png` (resp. `.jpg`)
+  a počíta sa do limitov príloh. Tam, kde to prehliadač nevie (mobily, HTTP), sa tlačidlo neukáže.
+- Celý `context` sa skracuje pod 16 KB (najprv `js_errors`, potom `server_errors`).
+
+**Nikdy sa neposiela:** obsah formulárov stránky, cookies, session, localStorage, hlavičky požiadavky, hodnoty `.env`,
+správy výnimiek ani hodnoty premenných.
+
+Appka pole `context` doplní v úlohe #14 (projekt Mixality app); stará appka ho ticho ignoruje, takže balíček funguje s oboma.
+
 ## 7. Moje hlásenia (voliteľné)
 
 V configu nastavte `'my_reports' => true`. Stránka `GET /mixality-reporter/moje` (route `mixality-reporter.index`) ukáže
@@ -108,7 +158,7 @@ formulára.
 
 Kontroluje ich už balíček podľa `docs/api-site.md`: najviac 5 súborov po 10 MB, spolu najviac 27 MB, povolené prípony
 `png, jpg, jpeg, webp, gif, pdf, txt, zip, doc, docx, xls, xlsx, mp4, mov, webm`; SVG a HTML sa odmietnu aj po premenovaní.
-Denný limit 200 MB na kľúč kontroluje appka (balíček ukáže zrozumiteľnú hlášku). Server webu musí mať
+Snímka obrazovky sa počíta ako súbor. Denný limit 200 MB na kľúč kontroluje appka (balíček ukáže zrozumiteľnú hlášku). Server webu musí mať
 `upload_max_filesize` a `post_max_size` aspoň 28 MB, inak PHP prílohy zahodí.
 
 ## Čo používateľ uvidí pri chybe

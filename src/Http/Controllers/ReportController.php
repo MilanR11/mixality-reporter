@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
+use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Support\ApiResult;
 use Mixality\Reporter\Support\Client;
 use Mixality\Reporter\Support\Limits;
@@ -16,7 +17,7 @@ use Throwable;
 
 class ReportController extends Controller
 {
-    public function __construct(private readonly Client $client)
+    public function __construct(private readonly Client $client, private readonly ContextBuilder $context)
     {
     }
 
@@ -79,7 +80,9 @@ class ReportController extends Controller
             return $this->json(false, Text::get('invalid'), 422, $errors);
         }
 
-        $result = $this->client->submit($data + $reporter, $files);
+        $context = $this->context->build($request, $request->user());
+
+        $result = $this->client->submit($data + $reporter + ['context' => $context], $files);
 
         if ($result->ok) {
             return $this->json(true, Text::get('success'), 201);
