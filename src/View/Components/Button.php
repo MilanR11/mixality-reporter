@@ -5,6 +5,7 @@ namespace Mixality\Reporter\View\Components;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Component;
+use Mixality\Reporter\Context\PageToken;
 use Mixality\Reporter\Support\Limits;
 use Mixality\Reporter\Support\Text;
 
@@ -36,6 +37,8 @@ class Button extends Component
             'maxTotalBytes' => Limits::MAX_TOTAL_BYTES,
             'extensions' => Limits::EXTENSIONS,
             'myReportsUrl' => $myReportsUrl,
+            'pageToken' => PageToken::make(request(), auth()->user()),
+            'screenshotName' => Limits::SCREENSHOT_NAME,
             't' => fn (string $key, array $replace = []) => Text::get($key, $replace),
         ]);
     }

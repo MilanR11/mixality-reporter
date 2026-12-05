@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Support\Signer;
 use Mixality\Reporter\Tests\TestCase;
 
@@ -54,6 +55,14 @@ class SubmitTest extends TestCase
 
     public function test_submit_with_attachment_matches_the_signed_example_from_docs(): void
     {
+        // The signed example of the docs has no context (the versions would always be there).
+        $this->app->instance(ContextBuilder::class, new class extends ContextBuilder
+        {
+            public function build(\Illuminate\Http\Request $submit, ?\Illuminate\Contracts\Auth\Authenticatable $user): array
+            {
+                return [];
+            }
+        });
         Str::createRandomStringsUsing(fn () => 'k3J9xQ2mVb7LtR5wZp0Hs8Yd');
         $file = UploadedFile::fake()->createWithContent('obrazovka.png', 'obsah-prilohy');
 

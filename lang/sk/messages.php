@@ -4,7 +4,7 @@ return [
     // Button and form
     'button' => 'Nahlásiť chybu alebo zmenu',
     'dialog_title' => 'Nahlásiť chybu alebo zmenu',
-    'dialog_intro' => 'Hlásenie dostane Mixality spolu s odkazom na túto stránku a vaším menom a e-mailom.',
+    'dialog_intro' => 'Hlásenie dostane Mixality spolu s odkazom na túto stránku a vaším menom a e-mailom. Pošle sa s ním aj pár technických údajov (prehliadač, veľkosť okna, verzie systému a posledné chyby), nie však obsah formulárov ani cookies.',
     'kind' => 'Druh',
     'kinds' => [
         'bug' => 'Chyba',
@@ -14,6 +14,10 @@ return [
     'title' => 'Názov',
     'text' => 'Popis',
     'files' => 'Prílohy (najviac :count súborov, každý do :size MB)',
+    'screenshot_add' => 'Pridať snímku obrazovky',
+    'screenshot_remove' => 'Odstrániť',
+    'screenshot_alt' => 'Náhľad snímky obrazovky',
+    'screenshot_failed' => 'Snímku obrazovky sa nepodarilo vytvoriť.',
     'send' => 'Odoslať',
     'sending' => 'Odosielam…',
     'close' => 'Zavrieť',

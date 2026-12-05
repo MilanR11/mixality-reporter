@@ -2,11 +2,15 @@
 
 namespace Mixality\Reporter;
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Mixality\Reporter\Context\ContextBuilder;
+use Mixality\Reporter\Context\ErrorLog;
 use Mixality\Reporter\Http\Controllers\ReportController;
 use Mixality\Reporter\Support\Client;
+use Throwable;
 
 class ReporterServiceProvider extends ServiceProvider
 {
@@ -14,6 +18,7 @@ class ReporterServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/mixality-reporter.php', 'mixality-reporter');
         $this->app->singleton(Client::class);
+        $this->app->singleton(ContextBuilder::class);
     }
 
     public function boot(): void
@@ -29,6 +34,22 @@ class ReporterServiceProvider extends ServiceProvider
         }
 
         $this->registerRoutes();
+        $this->registerErrorLog();
+    }
+
+    /**
+     * Remembers the last exceptions of the logged-in user (class, file, line, time) for the report context.
+     * The callback returns nothing, so the normal logging of the site goes on.
+     */
+    private function registerErrorLog(): void
+    {
+        $this->callAfterResolving(ExceptionHandler::class, function ($handler) {
+            if (method_exists($handler, 'reportable')) {
+                $handler->reportable(function (Throwable $e) {
+                    ErrorLog::record($e);
+                });
+            }
+        });
     }
 
     private function registerRoutes(): void

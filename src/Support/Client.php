@@ -17,7 +17,7 @@ class Client
     private const ENDPOINT = '/api/v1/site/requests';
 
     /**
-     * @param  array{kind: string, title: string, text: string, page_url: ?string, name: string, email: string}  $data
+     * @param  array{kind: string, title: string, text: string, page_url: ?string, name: string, email: string, context?: array<string, mixed>}  $data
      * @param  list<array{name: string, content: string}>  $files  file contents already read into memory
      */
     public function submit(array $data, array $files): ApiResult
@@ -36,6 +36,14 @@ class Client
             $files
         );
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        // Context goes last. The app limits the whole payload to 64 kB: the context is the first to go.
+        if (! empty($data['context'])) {
+            $withContext = json_encode($payload + ['context' => $data['context']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($withContext !== false && strlen($withContext) <= Limits::MAX_PAYLOAD_BYTES) {
+                $body = $withContext;
+            }
+        }
 
         if ($body === false) {
             return new ApiResult(false, errorCode: 'encoding');
