@@ -1,6 +1,6 @@
 # mixality/reporter
 
-Verzia **0.3.0** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
+Verzia **0.3.1** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
 
 Laravel balíček (Laravel 11–13, PHP ^8.2) na hlásenia z webu zákazníka do app.mixality.sk. Prihlásený používateľ,
 ktorému to web dovolí, cez tlačidlo na webe nahlási chybu, zmenu alebo otázku. Balíček hlásenie podpíše (HMAC-SHA256)
@@ -116,7 +116,10 @@ Vložte komponent do hlavného layoutu, čo najvyššie v `<body>` (JS chyby str
 <x-mixality-reporter::button />
 ```
 
-Zobrazí plávajúce tlačidlo „Nahlásiť chybu alebo zmenu“ a okno s formulárom (druh, názov, popis, prílohy).
+Zobrazí plávajúce tlačidlo vpravo dole (`.mxr-open`; polohu možno prepísať vlastným CSS), predvolene zbalené do malého
+okrúhleho tlačidla s ikonou. Prvé ťuknutie ho rozbalí na „Nahlásiť chybu alebo zmenu“, ďalšie otvorí okno. Zbalí sa klikom
+mimo, klávesom Esc, zatvorením okna alebo po 5 s bez akcie (nie kým je nad ním myš alebo na ňom fokus z klávesnice).
+Okno obsahuje formulár (druh, názov, popis, prílohy).
 Odkaz na aktuálnu stránku sa doplní sám. Komponent sa vykreslí iba prihlásenému používateľovi, ktorý prejde gate,
 a iba ak sú nastavené `url`, `key` a `secret`. Vlastné malé CSS a JS (bez npm, bez buildu, bez Tailwindu) je priamo
 v komponente a používa triedy s predponou `mxr-`.

@@ -320,6 +320,21 @@ class MyReportsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_button_is_collapsed_with_accessible_name_and_badge_hidden_from_readers(): void
+    {
+        $this->allowReporting();
+        $this->actingAs($this->reporterUser());
+        $html = Blade::render('<x-mixality-reporter::button />');
+        $this->assertStringContainsString('aria-expanded="false"', $html);
+        $this->assertStringContainsString('aria-label="Nahlásiť chybu alebo zmenu"', $html);
+        $this->assertStringContainsString('class="mxr-label-txt"', $html);
+        $this->assertStringContainsString('prefers-reduced-motion', $html);
+        $this->assertStringContainsString("opener.setAttribute('aria-label', label)", $html);
+        $this->assertStringContainsString("e.key === 'Escape'", $html);
+        $this->assertStringContainsString('}, 5000);', $html);
+        $this->assertMatchesRegularExpression('/data-mxr-badge aria-hidden="true" hidden/', $html);
+    }
+
     public function test_button_does_not_call_the_app_while_rendering_and_has_badge_tab_and_no_secret(): void
     {
         $this->allowReporting();
