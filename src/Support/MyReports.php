@@ -242,7 +242,7 @@ class MyReports
         }
 
         try {
-            return Carbon::parse($value)->setTimezone((string) config('app.timezone'))->format('d.m.Y H:i');
+            return Carbon::parse($value)->setTimezone((string) (config('mixality-reporter.timezone') ?: config('app.timezone')))->format('d.m.Y H:i');
         } catch (Throwable) {
             return '';
         }

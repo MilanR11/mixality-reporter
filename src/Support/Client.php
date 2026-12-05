@@ -163,7 +163,8 @@ class Client
     private function normalizeRow(array $row): array
     {
         $history = [];
-        foreach (array_slice(array_values((array) ($row['history'] ?? [])), 0, 30) as $item) {
+        // The app sends the oldest first: when there are too many, the newest ones stay.
+        foreach (array_slice(array_values((array) ($row['history'] ?? [])), -30) as $item) {
             if (is_array($item)) {
                 $history[] = [
                     'at' => (string) $this->scalar($item['at'] ?? null, 40),
@@ -174,7 +175,7 @@ class Client
         }
 
         $replies = [];
-        foreach (array_slice(array_values((array) ($row['replies'] ?? [])), 0, 30) as $item) {
+        foreach (array_slice(array_values((array) ($row['replies'] ?? [])), -30) as $item) {
             if (is_array($item)) {
                 $text = $this->scalar($item['text'] ?? null, 5000);
                 if ($text !== null) {

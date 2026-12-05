@@ -45,6 +45,12 @@ return [
     'locale' => 'sk',
 
     /*
+    | Time zone of the dates in "My reports", e.g. 'Europe/Bratislava'. null = app.timezone of the site
+    | (set it when the site runs in UTC and shows local time itself).
+    */
+    'timezone' => null,
+
+    /*
     | Version of the site sent with a report. Without a value the short hash from .git/HEAD is used
     | (when the site has a .git folder), otherwise the version is left out.
     */

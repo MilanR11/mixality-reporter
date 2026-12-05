@@ -63,6 +63,7 @@ php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixal
 | `timeout` | `10` | sekundy (najviac 10) |
 | `locale` | `sk` | jazyk textov balíčka, nezávislý od `app.locale` webu |
 | `my_reports` | `false` | zapne „Moje hlásenia“: záložku v okne, číslo noviniek na tlačidle a stránku `/moje` |
+| `timezone` | `null` | časové pásmo dátumov v „Moje hlásenia“, napr. `Europe/Bratislava`; `null` = `app.timezone` webu |
 | `app_version` | `env('APP_VERSION')` | verzia webu, ktorá sa pošle s hlásením; bez hodnoty sa použije 7 znakov hashu z `.git/HEAD` (ak web má priečinok `.git`), inak sa verzia nepošle |
 | `role` | `null` | názov triedy, ktorá povie rolu nahlasovateľa (nižšie); `null` = rola sa nepošle |
 

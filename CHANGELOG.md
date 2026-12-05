@@ -10,6 +10,8 @@
 - Appka sa nevolá pri vykreslení stránky: zoznam si pýta prehliadač od servera webu (nové routy `moje/data` a `moje/seen`).
   Odpoveď sa pre používateľa ukladá do cache na 15 minút; po chybe alebo 429 sa ďalší pokus robí najskôr o 15 minút
   a ukáže sa posledná známa kópia. Stránka `/moje` sama appku nevolá.
+- Nové nastavenie `timezone` (časové pásmo dátumov v zozname; `null` = `app.timezone`). Z dlhej histórie a odpovedí sa
+  ukáže 30 najnovších.
 - Čo používateľ videl, sa pamätá v cache webu (vyžaduje perzistentný cache driver).
 - Zmena: text pri nedostupnej appke v zozname je „Hlásenia sa teraz nepodarilo načítať, skúste to neskôr.“; odkaz „Moje hlásenia“
   vo formulári nahradila záložka.

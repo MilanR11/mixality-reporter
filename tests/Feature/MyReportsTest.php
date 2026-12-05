@@ -278,6 +278,33 @@ class MyReportsTest extends TestCase
         $this->list()->assertOk()->assertJsonPath('new_count', 0)->assertJsonCount(1, 'requests');
     }
 
+    public function test_times_are_shown_in_the_configured_time_zone_even_when_the_site_runs_in_utc(): void
+    {
+        config()->set('app.timezone', 'UTC');
+        config()->set('mixality-reporter.timezone', 'Europe/Bratislava');
+        $this->allowReporting();
+        $this->fakeList([$this->row('H-1', '2026-12-14T08:30:00+00:00')]);
+
+        $this->list()->assertOk()->assertJsonPath('requests.0.history.1.at', '14.12.2026 09:30');
+    }
+
+    public function test_long_history_and_replies_keep_the_newest_thirty(): void
+    {
+        $this->allowReporting();
+        $items = range(1, 35);
+        $this->fakeList([$this->row('H-1', '2026-12-14T08:30:00+00:00', [
+            'history' => array_map(fn (int $i) => ['at' => '2026-12-14T08:30:00+00:00', 'status' => 'planned', 'status_label' => 'Krok '.$i], $items),
+            'replies' => array_map(fn (int $i) => ['at' => '2026-12-14T08:30:00+00:00', 'text' => 'Odpoveď '.$i], $items),
+        ])]);
+
+        $this->list()->assertOk()
+            ->assertJsonCount(30, 'requests.0.replies')
+            ->assertJsonPath('requests.0.replies.0.text', 'Odpoveď 6')
+            ->assertJsonPath('requests.0.replies.29.text', 'Odpoveď 35')
+            ->assertJsonCount(30, 'requests.0.history')
+            ->assertJsonPath('requests.0.history.29.status_label', 'Krok 35');
+    }
+
     public function test_page_is_a_shell_that_does_not_call_the_app_and_loads_the_list_from_the_site(): void
     {
         $this->allowReporting();
