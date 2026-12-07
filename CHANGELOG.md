@@ -1,5 +1,11 @@
 # Zmeny
 
+## 0.3.2
+
+- Ak appka hlásenie zahodí ako duplikát (rovnaké je ešte otvorené), zobrazí sa „Toto hlásenie sme už prijali.“
+- Ak odpoveď z appky nepríde, namiesto „nepodarilo sa odoslať“ sa zobrazí, že hlásenie už možno prišlo a opakované
+  odoslanie sa nezapíše dvakrát.
+
 ## 0.3.1
 
 - Plávajúce tlačidlo je predvolene zbalené do okrúhleho tlačidla s ikonou (48 px); červené číslo noviniek ostáva na rohu.

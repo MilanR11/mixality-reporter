@@ -1,6 +1,6 @@
 # mixality/reporter
 
-Verzia **0.3.1** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
+Verzia **0.3.2** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
 
 Laravel balíček (Laravel 11–13, PHP ^8.2) na hlásenia z webu zákazníka do app.mixality.sk. Prihlásený používateľ,
 ktorému to web dovolí, cez tlačidlo na webe nahlási chybu, zmenu alebo otázku. Balíček hlásenie podpíše (HMAC-SHA256)

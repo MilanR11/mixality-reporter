@@ -139,7 +139,7 @@ class Client
                 }
             }
 
-            return new ApiResult(true, $status, requests: $requests);
+            return new ApiResult(true, $status, requests: $requests, duplicate: ($json['duplicate'] ?? false) === true);
         }
 
         $code = isset($json['error']) && is_string($json['error']) ? $json['error'] : null;

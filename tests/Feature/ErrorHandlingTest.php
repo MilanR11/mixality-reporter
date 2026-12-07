@@ -43,10 +43,17 @@ class ErrorHandlingTest extends TestCase
 
         $response = $this->send();
 
-        $response->assertStatus(503)->assertJson(['ok' => false, 'message' => 'Hlásenie sa nepodarilo odoslať, skúste neskôr']);
+        $response->assertStatus(503)->assertJson(['ok' => false, 'message' => 'Odpoveď neprišla včas. Hlásenie už možno máme; ak ho pošlete znova, nezapíše sa dvakrát.']);
         $this->assertNoSecretAnywhere($response);
         $this->assertNotEmpty($this->logged);
         $this->assertSame('ConnectionException', $this->logged[0]['context']['exception']);
+    }
+
+    public function test_duplicate_is_reported_as_already_received(): void
+    {
+        Http::fake(fn () => Http::response(['duplicate' => true, 'request' => ['title' => 'Názov']], 200));
+
+        $this->send()->assertOk()->assertJson(['ok' => true, 'message' => 'Toto hlásenie sme už prijali.']);
     }
 
     public function test_unexpected_exception_is_swallowed_and_not_logged_with_its_message(): void
@@ -127,7 +134,7 @@ class ErrorHandlingTest extends TestCase
         config(['app.locale' => 'en']);
         Http::fake(fn () => throw new ConnectionException('x'));
 
-        $this->send()->assertJson(['message' => 'Hlásenie sa nepodarilo odoslať, skúste neskôr']);
+        $this->send()->assertJson(['message' => 'Odpoveď neprišla včas. Hlásenie už možno máme; ak ho pošlete znova, nezapíše sa dvakrát.']);
     }
 
     public function test_missing_configuration_gives_message_without_calling_the_app(): void

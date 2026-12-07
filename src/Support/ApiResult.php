@@ -19,6 +19,7 @@ final class ApiResult
         public readonly array $requests = [],
         public readonly ?string $exceptionClass = null,
         public readonly bool $notConfigured = false,
+        public readonly bool $duplicate = false,
     ) {
     }
 }

@@ -28,6 +28,8 @@ return [
     // Answers
     'success' => 'Ďakujeme, hlásenie bolo odoslané.',
     'unavailable' => 'Hlásenie sa nepodarilo odoslať, skúste neskôr',
+    'duplicate' => 'Toto hlásenie sme už prijali.',
+    'no_response' => 'Odpoveď neprišla včas. Hlásenie už možno máme; ak ho pošlete znova, nezapíše sa dvakrát.',
     'link_misconfigured' => 'Prepojenie webu s hláseniami nie je správne nastavené, kontaktujte správcu.',
     'not_configured' => 'Hlásenia nie sú nastavené, kontaktujte správcu.',
     'rate_limited' => 'Za poslednú hodinu bolo odoslaných priveľa hlásení, skúste neskôr.',

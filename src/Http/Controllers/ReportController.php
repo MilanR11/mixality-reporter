@@ -127,7 +127,9 @@ class ReportController extends Controller
                 $this->myReports->forgetFresh($request->user(), $reporter['email']);
             }
 
-            return $this->json(true, Text::get('success'), 201);
+            return $result->duplicate
+                ? $this->json(true, Text::get('duplicate'), 200)
+                : $this->json(true, Text::get('success'), 201);
         }
 
         $this->logFailure($result);
@@ -322,6 +324,8 @@ class ReportController extends Controller
             $result->status === 422 => [422, Text::get('invalid'), $this->fieldErrors($result->errors)],
             $result->status === 429 && $result->errorCode === 'site_storage_limit' => [429, Text::get('storage_limit'), []],
             $result->status === 429 => [429, Text::get('rate_limited'), []],
+            // No answer at all (timeout, connection): the report may have arrived; the app discards a repeat.
+            $result->status === null && $result->exceptionClass === 'ConnectionException' => [503, Text::get('no_response'), []],
             default => [503, Text::get('unavailable'), []],
         };
     }
