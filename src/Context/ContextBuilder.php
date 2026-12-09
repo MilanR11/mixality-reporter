@@ -94,7 +94,7 @@ class ContextBuilder
         return strlen((string) json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
-    private function appVersion(): ?string
+    public function appVersion(): ?string
     {
         try {
             $configured = config('mixality-reporter.app_version');

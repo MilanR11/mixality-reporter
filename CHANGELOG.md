@@ -1,5 +1,20 @@
 # Zmeny
 
+## 0.4.0
+
+Vyžaduje appku s API reportera 0.4 (karty). So staršou appkou funguje ako 0.3.
+
+- Logo Mixality na tlačidle namiesto bubliny s výkričníkom.
+- „Moje hlásenia“: pri každej požiadavke priebeh s ikonami (kroky a texty posiela appka), kto ju poslal, „Čaká na vašu
+  odpoveď“ a tlačidlo „Zobraziť“. Detail požiadavky: správy (aj s obrázkami), otázky s možnosťami a „Iné“, ponuky
+  (Schváliť / Zamietnuť) a políčko na odpoveď s obrázkom. Neznámy typ karty sa zobrazí ako text.
+- Nová brána `mixality-report-all` (config `gate_all`): kto ju má, vidí všetky hlásenia z webu a môže na ne odpovedať.
+  Bez definície každý vidí len svoje.
+- Odkaz `#mixality-request=<číslo>` (z e-mailu) otvorí okno priamo na požiadavke.
+- Chyby webu (výnimky s chybou 500) idú automaticky do appky, najviac raz za 10 min na chybu, po odoslaní odpovede.
+  Bez údajov z formulárov; vypnúť `MIXALITY_REPORTER_ERRORS=false`.
+- Oprava: pri `wire:navigate` (Livewire) sa už nehromadia poslucháče a tlačidlo funguje na každej stránke.
+
 ## 0.3.2
 
 - Ak appka hlásenie zahodí ako duplikát (rovnaké je ešte otvorené), zobrazí sa „Toto hlásenie sme už prijali.“

@@ -74,4 +74,10 @@ return [
     */
     'my_reports' => false,
 
+    /*
+    | Errors of the site (exceptions with status 500) go to the Mixality app, at most once per 10 minutes per error,
+    | after the response. Only class, shortened message, file:line and URL path; never form data.
+    */
+    'errors' => env('MIXALITY_REPORTER_ERRORS', true),
+
 ];

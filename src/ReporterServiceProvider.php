@@ -10,6 +10,7 @@ use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Context\ErrorLog;
 use Mixality\Reporter\Http\Controllers\ReportController;
 use Mixality\Reporter\Support\Client;
+use Mixality\Reporter\Support\ErrorReporter;
 use Mixality\Reporter\Support\MyReports;
 use Throwable;
 
@@ -21,6 +22,7 @@ class ReporterServiceProvider extends ServiceProvider
         $this->app->singleton(Client::class);
         $this->app->singleton(MyReports::class);
         $this->app->singleton(ContextBuilder::class);
+        $this->app->singleton(ErrorReporter::class);
     }
 
     public function boot(): void
@@ -49,6 +51,8 @@ class ReporterServiceProvider extends ServiceProvider
             if (method_exists($handler, 'reportable')) {
                 $handler->reportable(function (Throwable $e) {
                     ErrorLog::record($e);
+                    // errors of the site also go to the Mixality app (config "errors")
+                    app(ErrorReporter::class)->capture($e);
                 });
             }
         });

@@ -190,6 +190,32 @@ class Client
         return $scope === 'all' ? ['email' => $email, 'scope' => 'all'] : ['email' => $email];
     }
 
+    /**
+     * Error of the site (see ErrorReporter). Sent once, short timeout; the answer does not matter.
+     *
+     * @param  array<string, mixed>  $error
+     */
+    public function error(array $error): bool
+    {
+        if (! $this->configured()) {
+            return false;
+        }
+
+        $body = json_encode($error, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        if ($body === false) {
+            return false;
+        }
+
+        try {
+            $url = $this->url('/api/v1/site/errors');
+
+            return $this->signedRequest('POST', $url, $body)->timeout(3)->connectTimeout(3)
+                ->post($url, ['payload' => $body])->successful();
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     private function configured(): bool
     {
         return filled(config('mixality-reporter.url'))

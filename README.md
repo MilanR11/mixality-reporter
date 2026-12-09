@@ -21,7 +21,7 @@ Tajný kľúč webu je iba na serveri: nikdy sa nedostane do HTML, JS, odpovede,
 
 ## 2. Inštalácia do webu
 
-Balíček je v privátnom repozitári. Pridajte ho ako `vcs` repozitár a nastavte prístupový token.
+Balíček je vo verejnom repozitári na GitHube; pridajte ho ako `vcs` repozitár (token netreba).
 
 ```sh
 composer config repositories.mixality-reporter vcs <URL-PRIVATNEHO-REPOZITARA>
@@ -181,6 +181,30 @@ Hlásenie, ktoré používateľ ešte v zozname nevidel, sa počíta od vzniku (
 appka v tom čase ukladá prílohy). Čo používateľ videl, sa pamätá v **cache webu** (`Cache::forever`, kľúč podľa ID
 a e-mailu používateľa): pri `cache:clear` sa zobrazia znova ako nové. Na webe preto musí byť perzistentný cache driver
 (`file`, `redis`, `database`…), nie `array` ani `null` (inak sa appka volá pri každom zobrazení a čísla nefungujú).
+
+## 8. Kto vidí všetko: gate `mixality-report-all` (od 0.4)
+
+Bez definície vidí každý v „Moje hlásenia“ iba svoje hlásenia. Majiteľovi a adminom webu dajte prístup ku všetkým
+hláseniam webu (aby sa neposielalo to isté dvakrát); môžu na ne aj odpovedať:
+
+```php
+Gate::define('mixality-report-all', fn ($user) => $user->is_admin);
+```
+
+Rozsah určuje vždy server webu (brána), nikdy prehliadač. Detail požiadavky, odpovede a obrázky fungujú iba pri
+`my_reports => true`.
+
+## 9. Odkaz na požiadavku a chyby webu (od 0.4)
+
+- `https://web/…#mixality-request=<číslo>` otvorí okno reportera priamo na požiadavke (takéto odkazy posiela appka v e-mailoch).
+- Chyby webu (výnimky, ktoré web hlási, s chybou 500) idú do appky automaticky: trieda, skrátená správa (dlhé čísla
+  skryté), súbor:riadok, adresa bez parametrov, počet. Rovnaká chyba najviac raz za 10 min, až po odoslaní odpovede
+  používateľovi. Vypnutie: `MIXALITY_REPORTER_ERRORS=false`.
+
+## Aktualizácia z 0.3
+
+`composer require mixality/reporter:^0.4`, potom `php artisan view:clear`. Ak ste publikovali views
+(`views/vendor/mixality-reporter`), porovnajte ich s novými (logo, karty) alebo ich zmažte.
 
 ## Limity príloh
 

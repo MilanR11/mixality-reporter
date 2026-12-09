@@ -25,6 +25,8 @@ abstract class TestCase extends Orchestra
         $app['config']->set('mixality-reporter.url', 'https://app.test');
         $app['config']->set('mixality-reporter.key', self::KEY);
         $app['config']->set('mixality-reporter.secret', self::SECRET);
+        // sending errors of the site has its own test (ErrorReporterTest); elsewhere it would add HTTP calls
+        $app['config']->set('mixality-reporter.errors', false);
     }
 
     protected function reporterUser(string $email = 'jana@firma.sk', string $name = 'Jana Nováková'): Authenticatable
