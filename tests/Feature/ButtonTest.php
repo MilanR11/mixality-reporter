@@ -81,4 +81,20 @@ class ButtonTest extends TestCase
         $this->assertStringContainsString('renderCards', $html);
         $this->assertStringNotContainsString('innerHTML', $html);
     }
+
+    public function test_dialog_closes_on_click_outside(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('data-mxr-backdrop-close', $html);
+        $this->assertStringContainsString('getBoundingClientRect', $html);
+    }
+
+    public function test_card_images_can_be_enlarged(): void
+    {
+        $html = $this->htmlWithReports();
+
+        $this->assertStringContainsString('mxr-zoom', $html);
+        $this->assertStringContainsString('function zoom(', $html);
+    }
 }

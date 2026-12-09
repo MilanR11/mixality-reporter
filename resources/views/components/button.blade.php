@@ -117,7 +117,7 @@
      ], JSON_UNESCAPED_UNICODE) }}">
     <button type="button" class="mxr-open" data-mxr-open aria-expanded="false" aria-label="{{ $t('button') }}" data-label="{{ $t('button') }}">@include('mixality-reporter::partials.logo')<span class="mxr-label-txt">{{ $t('button') }}</span>@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span>@endif</button>
 
-    <dialog class="mxr-dialog" data-mxr-dialog>
+    <dialog class="mxr-dialog" data-mxr-dialog data-mxr-backdrop-close>
         @if ($myReportsUrl)
             <div class="mxr-tabs" role="tablist">
                 <button type="button" class="mxr-tab" role="tab" aria-selected="true" data-mxr-tab="report">{{ $t('tab_report') }}</button>
@@ -360,6 +360,13 @@
             if (e.type === 'keydown' ? e.key === 'Escape' : !root.contains(e.target)) { collapse(); }
         };
         dialog.addEventListener('close', collapse);
+
+        // A click on the dark area around the window closes it (the backdrop belongs to the dialog element itself).
+        dialog.addEventListener('click', function (e) {
+            if (e.target !== dialog) { return; }
+            var r = dialog.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { dialog.close(); }
+        });
 
         // Link from an e-mail: #mixality-request=<ref> opens the window on the request.
         root.__mxrOpenRef = function (ref) {

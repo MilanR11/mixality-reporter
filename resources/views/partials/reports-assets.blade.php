@@ -51,6 +51,9 @@ summary.mxr-item-head{cursor:pointer}
 .mxr-card-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem}
 .mxr-card-msg{margin:.3rem 0 0;font-size:12px;color:#7f1d1d}
 .mxr-back{margin:0 0 .5rem}
+.mxr-card img{cursor:zoom-in}
+.mxr-zoom{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:1rem;background:rgba(0,0,0,.85);cursor:zoom-out}
+.mxr-zoom img{display:block;max-width:100%;max-height:100%;margin:0;border:0;border-radius:.25rem;background:#fff;cursor:zoom-out}
 </style>
 <script>
 window.mxrReports = window.mxrReports || (function () {
@@ -301,8 +304,36 @@ window.mxrReports = window.mxrReports || (function () {
             img.loading = 'lazy';
             img.alt = image.name || '';
             img.src = withRef(ctx.imageUrl, ref, image.id);
+            img.tabIndex = 0;
+            img.addEventListener('click', function () { zoom(img); });
+            img.addEventListener('keydown', function (e) { if (e.key === 'Enter') { zoom(img); } });
             box.appendChild(img);
         });
+    }
+
+    // Picture over the whole window; a click anywhere or Esc closes only the picture, not the reporter.
+    function zoom(source) {
+        var host = source.closest('dialog') || document.body;
+        var layer = el('div', 'mxr-zoom');
+        layer.setAttribute('role', 'dialog');
+        layer.setAttribute('aria-label', source.alt || '');
+        var big = document.createElement('img');
+        big.src = source.src;
+        big.alt = source.alt || '';
+        layer.appendChild(big);
+        function close() {
+            layer.remove();
+            host.removeEventListener('cancel', onCancel);
+            document.removeEventListener('keydown', onKey);
+            source.focus();
+        }
+        function onCancel(e) { e.preventDefault(); close(); }
+        // outside a dialog (page "My reports") there is no cancel event
+        function onKey(e) { if (e.key === 'Escape' && host === document.body) { close(); } }
+        document.addEventListener('keydown', onKey);
+        layer.addEventListener('click', function (e) { e.stopPropagation(); close(); });
+        host.addEventListener('cancel', onCancel);
+        host.appendChild(layer);
     }
 
     function cardBox(card, msg, open) {
