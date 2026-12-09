@@ -13,6 +13,8 @@ Vyžaduje appku s API reportera 0.4 (karty). So staršou appkou funguje ako 0.3.
 - Odkaz `#mixality-request=<číslo>` (z e-mailu) otvorí okno priamo na požiadavke.
 - Chyby webu (výnimky s chybou 500) idú automaticky do appky, najviac raz za 10 min na chybu, po odoslaní odpovede.
   Bez údajov z formulárov; vypnúť `MIXALITY_REPORTER_ERRORS=false`.
+- Obrázok v karte sa dá zväčšiť kliknutím (ďalší klik alebo Esc ho zavrie).
+- Okno reportera sa zavrie aj kliknutím mimo neho.
 - Oprava: pri `wire:navigate` (Livewire) sa už nehromadia poslucháče a tlačidlo funguje na každej stránke.
 
 ## 0.3.2
