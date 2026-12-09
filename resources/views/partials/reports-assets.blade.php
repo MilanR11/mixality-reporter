@@ -51,6 +51,9 @@ summary.mxr-item-head{cursor:pointer}
 .mxr-card-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem}
 .mxr-card-msg{margin:.3rem 0 0;font-size:12px;color:#7f1d1d}
 .mxr-back{margin:0 0 .5rem}
+.mxr-archive,.mxr-original{margin-top:.75rem;border:1px solid #e5e7eb;border-radius:.5rem;padding:.4rem .6rem;background:#f9fafb}
+.mxr-archive>summary,.mxr-original>summary{cursor:pointer;font-weight:600;font-size:13px;color:#374151}
+.mxr-archive .mxr-list{margin-top:.5rem}
 .mxr-card img{cursor:zoom-in}
 .mxr-zoom{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:1rem;background:rgba(0,0,0,.85);cursor:zoom-out}
 .mxr-zoom img{display:block;max-width:100%;max-height:100%;margin:0;border:0;border-radius:.25rem;background:#fff;cursor:zoom-out}
@@ -240,13 +243,25 @@ window.mxrReports = window.mxrReports || (function () {
             return;
         }
 
-        var list = el('ul', 'mxr-list');
-        data.requests.forEach(function (r) {
-            var li = el('li');
-            li.appendChild(item(r, msg, ctx, container));
-            list.appendChild(li);
-        });
-        container.appendChild(list);
+        // finished requests older than a week (app marks them) go to a collapsed archive at the end
+        var active = data.requests.filter(function (r) { return !r.archived; });
+        var archived = data.requests.filter(function (r) { return r.archived; });
+        function listOf(rows) {
+            var ul = el('ul', 'mxr-list');
+            rows.forEach(function (r) {
+                var li = el('li');
+                li.appendChild(item(r, msg, ctx, container));
+                ul.appendChild(li);
+            });
+            return ul;
+        }
+        if (active.length) { container.appendChild(listOf(active)); }
+        if (archived.length) {
+            var box = el('details', 'mxr-archive');
+            box.appendChild(el('summary', '', String(msg.archive || '').replace(':count', archived.length)));
+            box.appendChild(listOf(archived));
+            container.appendChild(box);
+        }
     }
 
     function openDetail(container, ref, ctx) {
@@ -353,6 +368,19 @@ window.mxrReports = window.mxrReports || (function () {
 
     function renderCards(list, cards, ref, ctx, container) {
         var msg = ctx.msg;
+        // the original report (text and photos of the customer) is collapsed on top; the rest follows in time order
+        var original = cards.filter(function (c) { return c.section === 'original'; });
+        if (original.length) {
+            var orig = el('details', 'mxr-original');
+            orig.appendChild(el('summary', '', msg.original));
+            var origList = el('div', 'mxr-cards');
+            orig.appendChild(origList);
+            list.appendChild(orig);
+            draw(origList, original);
+        }
+        draw(list, cards.filter(function (c) { return c.section !== 'original'; }));
+
+        function draw(list, cards) {
         cards.forEach(function (card) {
             var open = card.state === 'open';
             var box;
@@ -471,6 +499,7 @@ window.mxrReports = window.mxrReports || (function () {
             box.appendChild(note);
             list.appendChild(box);
         });
+        }
     }
 
     return {

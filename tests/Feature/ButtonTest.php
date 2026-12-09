@@ -102,4 +102,13 @@ class ButtonTest extends TestCase
     {
         $this->assertStringContainsString('.mxr-open:hover{background:#111827;color:#fff', $this->html());
     }
+
+    public function test_renderer_has_original_section_and_archive(): void
+    {
+        $html = $this->htmlWithReports();
+
+        $this->assertStringContainsString("section === 'original'", $html);
+        $this->assertStringContainsString('r.archived', $html);
+        $this->assertStringContainsString('mxr-archive', $html);
+    }
 }

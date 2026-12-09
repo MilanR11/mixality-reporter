@@ -109,6 +109,9 @@ class ReportController extends Controller
 
             $result = $this->client->detail($ref, $reporter['email'], $this->scope());
             if ($result->ok) {
+                // back to the list after a detail = fresh list (the step may have changed meanwhile)
+                $this->myReports->forgetFresh($request->user(), $reporter['email']);
+
                 return $this->noStore(response()->json(['ok' => true, 'request' => $this->myReports->viewDetail($result->request)]));
             }
             $this->logFailure($result);

@@ -76,6 +76,8 @@ return [
         'closed' => 'Požiadavka je už uzavretá.',
         'not_found' => 'Požiadavku sme nenašli.',
         'open' => 'Zobraziť',
+        'original' => 'Pôvodné hlásenie',
+        'archive' => 'Archív – hotové a zamietnuté (:count)',
         'back' => '← Späť na zoznam',
         'from' => 'Poslal(a)',
         'mixality' => 'Mixality',

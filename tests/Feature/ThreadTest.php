@@ -173,4 +173,43 @@ class ThreadTest extends TestCase
 
         $this->actingAs($this->reporterUser())->get('/mixality-reporter/obrazok/'.self::REF.'/7')->assertNotFound();
     }
+
+    public function test_opening_detail_clears_cached_list(): void
+    {
+        $user = $this->reporterUser();
+        Http::fake(['*/requests/'.self::REF.'*' => Http::response($this->detailJson([]), 200), '*' => Http::response(['requests' => []], 200)]);
+        $this->actingAs($user)->getJson('/mixality-reporter/moje/data')->assertOk();
+        $this->actingAs($user)->getJson('/mixality-reporter/moje/'.self::REF)->assertOk();
+        $this->actingAs($user)->getJson('/mixality-reporter/moje/data')->assertOk();
+
+        $lists = Http::recorded(fn (Request $r) => $r->method() === 'GET' && ! str_contains($r->url(), self::REF))->count();
+        $this->assertSame(2, $lists);
+    }
+
+    public function test_list_cache_lives_one_minute(): void
+    {
+        $this->assertSame(60, \Mixality\Reporter\Support\MyReports::TTL);
+    }
+
+    public function test_original_section_and_archived_pass_through(): void
+    {
+        $card = $this->messageCard() + ['section' => 'original'];
+        $json = $this->detailJson([$card]);
+        $json['request']['archived'] = true;
+        Http::fake(['*' => Http::response($json, 200)]);
+
+        $out = $this->actingAs($this->reporterUser())->getJson('/mixality-reporter/moje/'.self::REF)->assertOk()->json('request');
+
+        $this->assertSame('original', $out['cards'][0]['section']);
+        $this->assertTrue($out['archived']);
+    }
+
+    public function test_unknown_section_is_dropped(): void
+    {
+        Http::fake(['*' => Http::response($this->detailJson([$this->messageCard() + ['section' => '<b>x']]), 200)]);
+
+        $out = $this->actingAs($this->reporterUser())->getJson('/mixality-reporter/moje/'.self::REF)->assertOk()->json('request');
+
+        $this->assertArrayNotHasKey('section', $out['cards'][0]);
+    }
 }

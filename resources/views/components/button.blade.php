@@ -97,6 +97,8 @@
          'loading' => $t('my_reports.loading'),
          'news_badge' => $t('news_badge', ['count' => ':count']),
          'open_detail' => $t('thread.open'),
+         'original' => $t('thread.original'),
+         'archive' => $t('thread.archive', ['count' => ':count']),
          'back' => $t('thread.back'),
          'from' => $t('thread.from'),
          'mixality' => $t('thread.mixality'),

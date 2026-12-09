@@ -158,7 +158,7 @@ class MyReportsTest extends TestCase
         $this->assertSame(2, $this->listCalls());
     }
 
-    public function test_answer_is_cached_for_15_minutes_per_user(): void
+    public function test_answer_is_cached_for_a_minute_per_user(): void
     {
         $this->allowReporting();
         $this->fakeList([$this->row('H-1', '2026-12-14T08:30:00+00:00')]);
@@ -167,11 +167,11 @@ class MyReportsTest extends TestCase
         $this->list()->assertOk();
         $this->assertSame(1, $this->listCalls());
 
-        Carbon::setTestNow(Carbon::now()->addMinutes(14));
+        Carbon::setTestNow(Carbon::now()->addSeconds(50));
         $this->list()->assertOk();
         $this->assertSame(1, $this->listCalls());
 
-        Carbon::setTestNow(Carbon::now()->addMinutes(2));
+        Carbon::setTestNow(Carbon::now()->addSeconds(20));
         $this->list()->assertOk();
         $this->assertSame(2, $this->listCalls());
     }

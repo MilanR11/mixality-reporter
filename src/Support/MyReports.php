@@ -17,7 +17,11 @@ use Throwable;
 class MyReports
 {
     /** Lifetime of a fresh copy and the pause before the next call after a failure or 429 (seconds). */
-    public const TTL = 15 * 60;
+    /** Short: the list must not show an old step for long (the detail is always fresh). */
+    public const TTL = 60;
+
+    /** After 429 from the app the list waits longer (the app asked to slow down). */
+    public const PAUSE_TTL = 15 * 60;
 
     /** The last known copy is kept for this long to show it when the app does not answer (seconds). */
     private const LAST_TTL = 30 * 24 * 3600;
@@ -132,7 +136,7 @@ class MyReports
         $this->logFailure($result);
         $message = $this->messageKey($result);
         // Also for 429: the next try is at the earliest in 15 minutes.
-        Cache::put($this->key('pause', $user, $email, $scope), $message, self::TTL);
+        Cache::put($this->key('pause', $user, $email, $scope), $message, self::PAUSE_TTL);
 
         return ['requests' => $lastRows, 'stale' => $lastRows !== null, 'message' => $message];
     }
@@ -238,6 +242,7 @@ class MyReports
             'timeline' => $this->viewTimeline((array) ($row['timeline'] ?? [])),
             'reporter_name' => $row['reporter_name'] ?? null,
             'needs_action' => ($row['needs_action'] ?? false) === true,
+            'archived' => ($row['archived'] ?? false) === true,
         ];
     }
 

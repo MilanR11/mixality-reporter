@@ -1,5 +1,11 @@
 # Zmeny
 
+## 0.4.2
+
+- Zoznam „Moje hlásenia“ sa pamätá najviac 1 min (predtým 15) a po otvorení detailu sa načíta nanovo – už neukazuje starý krok.
+- Hotové a zamietnuté požiadavky staršie ako týždeň (označí appka) sú v zbalenom „Archíve“ na konci zoznamu.
+- Pôvodné hlásenie (text a fotky zákazníka) je v detaile zbalené na vrchu.
+
 ## 0.4.1
 
 - Text tlačidla je pri prejdení myšou biely (predtým tmavý na tmavom).

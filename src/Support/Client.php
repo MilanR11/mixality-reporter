@@ -341,6 +341,7 @@ class Client
             'timeline' => $this->normalizeTimeline($row['timeline'] ?? null),
             'reporter_name' => $this->scalar($row['reporter_name'] ?? null, 255),
             'needs_action' => ($row['needs_action'] ?? false) === true,
+            'archived' => ($row['archived'] ?? false) === true,
             'cards_count' => is_int($row['cards_count'] ?? null) ? max(0, $row['cards_count']) : null,
         ];
     }
@@ -385,6 +386,10 @@ class Client
 
         foreach (self::CARD_FIELDS[$out['type']] ?? [] as $field => $max) {
             $out[$field] = $this->scalar($card[$field] ?? null, $max);
+        }
+        // the original report is drawn collapsed; any other value is dropped
+        if (($card['section'] ?? null) === 'original') {
+            $out['section'] = 'original';
         }
         if (in_array($out['type'], ['message', 'question'], true)) {
             $out['images'] = [];
