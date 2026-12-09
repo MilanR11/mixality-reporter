@@ -158,6 +158,8 @@
 
             <div class="mxr-shot">
                 <button type="button" class="mxr-btn mxr-secondary" data-mxr-shot hidden>{{ $t('screenshot_add') }}</button>
+                <button type="button" class="mxr-btn mxr-secondary" data-mxr-pick hidden>{{ $t('screenshot_pick') }}</button>
+                <input type="file" accept="image/png,image/jpeg" data-mxr-pick-input hidden>
                 <div class="mxr-shot-preview" data-mxr-shot-preview hidden></div>
             </div>
 
@@ -246,6 +248,8 @@
         var maxTotalBytes = parseInt(root.dataset.maxTotalBytes, 10);
         var shotName = root.dataset.screenshotName || 'snimka-obrazovky';
         var shotBtn = root.querySelector('[data-mxr-shot]');
+        var pickBtn = root.querySelector('[data-mxr-pick]');
+        var pickInput = root.querySelector('[data-mxr-pick-input]');
         var shotBox = root.querySelector('[data-mxr-shot-preview]');
         var opener = root.querySelector('[data-mxr-open]');
         var shot = null; // { blob, name, url }
@@ -476,7 +480,17 @@
             });
         }
 
-        if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+        // iPhone/iPad (Safari) cannot capture the screen: offer picking a screenshot from the gallery instead.
+        var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIos) {
+            pickBtn.hidden = false;
+            pickBtn.addEventListener('click', function () { pickInput.click(); });
+            pickInput.addEventListener('change', function () {
+                var file = pickInput.files && pickInput.files[0];
+                if (file) { setShot(file, shotName + (file.type === 'image/png' ? '.png' : '.jpg')); }
+                pickInput.value = '';
+            });
+        } else if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
             shotBtn.hidden = false;
             shotBtn.addEventListener('click', takeShot);
         }

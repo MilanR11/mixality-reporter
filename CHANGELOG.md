@@ -1,5 +1,10 @@
 # Zmeny
 
+## 0.4.3
+
+- Na iPhone/iPade tlačidlo „Priložiť snímku z galérie“ (Safari nevie zachytiť obrazovku).
+- README: nepublikujte pohľad tlačidla – vlastná kópia zablokuje všetky ďalšie novinky balíčka.
+
 ## 0.4.2
 
 - Zoznam „Moje hlásenia“ sa pamätá najviac 1 min (predtým 15) a po otvorení detailu sa načíta nanovo – už neukazuje starý krok.

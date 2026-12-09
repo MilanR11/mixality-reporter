@@ -50,7 +50,7 @@ Tajný kľúč dávajte iba do `.env` na serveri (do `.env.example` iba prázdnu
 ```sh
 php artisan vendor:publish --tag=mixality-reporter-config   # config/mixality-reporter.php
 php artisan vendor:publish --tag=mixality-reporter-lang     # lang/vendor/mixality-reporter/sk (vlastné texty)
-php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixality-reporter (vlastný vzhľad)
+php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixality-reporter – NEodporúča sa: vlastná kópia zablokuje novinky ďalších verzií
 ```
 
 | Kľúč | Predvolene | Význam |

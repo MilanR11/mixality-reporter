@@ -15,6 +15,7 @@ return [
     'text' => 'Popis',
     'files' => 'Prílohy (najviac :count súborov, každý do :size MB)',
     'screenshot_add' => 'Pridať snímku obrazovky',
+    'screenshot_pick' => 'Priložiť snímku z galérie',
     'screenshot_remove' => 'Odstrániť',
     'screenshot_alt' => 'Náhľad snímky obrazovky',
     'screenshot_failed' => 'Snímku obrazovky sa nepodarilo vytvoriť.',

@@ -111,4 +111,12 @@ class ButtonTest extends TestCase
         $this->assertStringContainsString('r.archived', $html);
         $this->assertStringContainsString('mxr-archive', $html);
     }
+
+    public function test_ios_can_pick_screenshot_from_gallery(): void
+    {
+        $html = $this->htmlWithReports();
+
+        $this->assertStringContainsString('data-mxr-pick-input', $html);
+        $this->assertStringContainsString('Priložiť snímku z galérie', $html);
+    }
 }
