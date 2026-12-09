@@ -124,4 +124,15 @@ class ErrorReporterTest extends TestCase
 
         $this->assertSame('Karta … objednávka 123456 zlyhala', $this->sent()->first()['message']);
     }
+
+    public function test_database_error_sends_no_sql_or_bindings(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true], 202)]);
+
+        $this->capture(new \Illuminate\Database\QueryException('mysql', 'insert into contacts (email) values (?)', ['jana@web.test'], new \Exception('Duplicate entry')));
+
+        $message = $this->sent()->first()['message'];
+        $this->assertStringNotContainsString('jana@web.test', $message);
+        $this->assertStringNotContainsString('insert', $message);
+    }
 }

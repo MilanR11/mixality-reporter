@@ -56,7 +56,8 @@ class ErrorReporter
                 $this->pending[$fingerprint] = [
                     'fingerprint' => $fingerprint,
                     'class' => get_class($e),
-                    'message' => $this->message($e->getMessage()),
+                    // a database error carries the SQL with values (e-mails, form fields): only its class goes
+                    'message' => $e instanceof \Illuminate\Database\QueryException ? '' : $this->message($e->getMessage()),
                     'file' => $file,
                     'line' => $e->getLine(),
                     'url' => $this->url(),
