@@ -2,6 +2,7 @@
 <style>
 .mxr-open{position:fixed;right:1rem;bottom:1rem;z-index:2147483000;padding:.6rem 1rem;border:0;border-radius:999px;background:#1f2937;color:#fff;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .mxr-open{display:inline-flex;align-items:center;gap:.5rem;box-sizing:border-box;min-width:48px;height:48px;padding:0;justify-content:center;transition:padding .2s ease}
+.mxr-open{background:#fff;color:#0A1A42;border:1px solid #dbe3f4}.mxr-open:hover{background:#f1f5ff}.mxr-logo{flex:none;display:block}
 .mxr-open:hover{background:#111827}
 .mxr-open:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 .mxr-ico{flex:none;width:24px;height:24px}
@@ -93,7 +94,7 @@
          'loading' => $t('my_reports.loading'),
          'news_badge' => $t('news_badge', ['count' => ':count']),
      ], JSON_UNESCAPED_UNICODE) }}">
-    <button type="button" class="mxr-open" data-mxr-open aria-expanded="false" aria-label="{{ $t('button') }}" data-label="{{ $t('button') }}"><svg class="mxr-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4M12 14h.01"/></svg><span class="mxr-label-txt">{{ $t('button') }}</span>@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span>@endif</button>
+    <button type="button" class="mxr-open" data-mxr-open aria-expanded="false" aria-label="{{ $t('button') }}" data-label="{{ $t('button') }}">@include('mixality-reporter::partials.logo')<span class="mxr-label-txt">{{ $t('button') }}</span>@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span>@endif</button>
 
     <dialog class="mxr-dialog" data-mxr-dialog>
         @if ($myReportsUrl)
