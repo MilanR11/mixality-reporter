@@ -64,6 +64,9 @@
      @if ($myReportsUrl)
      data-reports-url="{{ $reportsDataUrl }}"
      data-seen-url="{{ $reportsSeenUrl }}"
+     data-detail-url="{{ $detailUrl }}"
+     data-action-url="{{ $actionUrl }}"
+     data-image-url="{{ $imageUrl }}"
      data-csrf="{{ csrf_token() }}"
      @endif
      data-max-files="{{ $maxFiles }}"
@@ -93,6 +96,24 @@
          'unavailable' => $t('my_reports.unavailable'),
          'loading' => $t('my_reports.loading'),
          'news_badge' => $t('news_badge', ['count' => ':count']),
+         'open_detail' => $t('thread.open'),
+         'back' => $t('thread.back'),
+         'from' => $t('thread.from'),
+         'mixality' => $t('thread.mixality'),
+         'needs_action' => $t('thread.needs_action'),
+         'reply_placeholder' => $t('thread.reply_placeholder'),
+         'reply_send' => $t('thread.reply_send'),
+         'answer_send' => $t('thread.answer_send'),
+         'other' => $t('thread.other'),
+         'other_placeholder' => $t('thread.other_placeholder'),
+         'answered_by' => $t('thread.answered_by'),
+         'approve' => $t('thread.approve'),
+         'reject' => $t('thread.reject'),
+         'price' => $t('thread.price'),
+         'hours' => $t('thread.hours'),
+         'thread_unavailable' => $t('thread.unavailable'),
+         'thread_failed' => $t('thread.failed'),
+         'attach' => $t('thread.attach'),
      ], JSON_UNESCAPED_UNICODE) }}">
     <button type="button" class="mxr-open" data-mxr-open aria-expanded="false" aria-label="{{ $t('button') }}" data-label="{{ $t('button') }}">@include('mixality-reporter::partials.logo')<span class="mxr-label-txt">{{ $t('button') }}</span>@if ($myReportsUrl)<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span>@endif</button>
 
@@ -161,6 +182,10 @@
 @once
 <script>
 (function () {
+    // wire:navigate (Livewire) runs this script again on every page: the first copy keeps the global listeners
+    // and only boots the new button.
+    if (window.__mxrBoot) { window.__mxrBoot(); return; }
+
     // --- Collector of JavaScript errors of the page (starts as soon as this script runs) ---
     var jsErrors = [];
     function cut(value, max) { return String(value == null ? '' : value).slice(0, max); }
@@ -265,21 +290,29 @@
             updateLabel(count);
         }
 
-        function selectTab(name) {
+        function selectTab(name, noList) {
             if (!panel) { return; }
             form.hidden = name !== 'report';
             panel.hidden = name !== 'mine';
             Array.prototype.forEach.call(tabs, function (tab) {
                 tab.setAttribute('aria-selected', tab.dataset.mxrTab === name ? 'true' : 'false');
             });
-            if (name === 'mine') { openList(); }
+            if (name === 'mine' && !noList) { openList(); }
+        }
+
+        // What the cards need: URLs with the ref placeholder, texts, CSRF, file limits and the way back to the list.
+        function threadCtx() {
+            return {
+                detailUrl: root.dataset.detailUrl, actionUrl: root.dataset.actionUrl, imageUrl: root.dataset.imageUrl,
+                csrf: root.dataset.csrf, msg: msg, maxFiles: maxFiles, maxFileBytes: maxFileBytes, back: openList
+            };
         }
 
         // Opening the list: load (the site answers from its cache), draw, then everything counts as seen.
         function openList() {
             listBox.textContent = msg.loading;
             window.mxrReports.load(reportsUrl).then(function (data) {
-                window.mxrReports.render(listBox, data, msg);
+                window.mxrReports.render(listBox, data, msg, threadCtx());
                 if (data && data.ok) {
                     setBadge(0);
                     window.mxrReports.markSeen(root.dataset.seenUrl, root.dataset.csrf);
@@ -321,13 +354,20 @@
         }
         opener.addEventListener('mouseenter', function () { hovering = true; });
         opener.addEventListener('mouseleave', function () { hovering = false; if (opener.getAttribute('aria-expanded') === 'true') { restartTimer(); } });
-        document.addEventListener('click', function (e) {
-            if (!root.contains(e.target) && opener.getAttribute('aria-expanded') === 'true') { collapse(); }
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && opener.getAttribute('aria-expanded') === 'true') { collapse(); }
-        });
+        // Clicks and Escape outside: one global listener for all buttons (see the end of the script).
+        root.__mxrOutside = function (e) {
+            if (opener.getAttribute('aria-expanded') !== 'true') { return; }
+            if (e.type === 'keydown' ? e.key === 'Escape' : !root.contains(e.target)) { collapse(); }
+        };
         dialog.addEventListener('close', collapse);
+
+        // Link from an e-mail: #mixality-request=<ref> opens the window on the request.
+        root.__mxrOpenRef = function (ref) {
+            if (!reportsUrl || !panel || !root.dataset.detailUrl) { return; }
+            if (!dialog.open) { dialog.showModal(); }
+            selectTab('mine', true);
+            window.mxrReports.openDetail(listBox, ref, threadCtx());
+        };
 
         opener.addEventListener('click', function () {
             if (opener.getAttribute('aria-expanded') !== 'true') { expand(); return; }
@@ -496,7 +536,29 @@
         });
     }
 
-    function boot() { document.querySelectorAll('[data-mxr-root]').forEach(init); }
+    function openFromHash() {
+        var m = /^#mixality-request=([0-9a-f]{32})$/.exec(window.location.hash || '');
+        if (!m) { return; }
+        var root = document.querySelector('[data-mxr-root]');
+        if (root && root.__mxrOpenRef) { root.__mxrOpenRef(m[1]); }
+    }
+
+    function boot() {
+        document.querySelectorAll('[data-mxr-root]').forEach(init);
+        openFromHash();
+    }
+
+    function outside(e) {
+        document.querySelectorAll('[data-mxr-root]').forEach(function (root) {
+            if (root.__mxrOutside) { root.__mxrOutside(e); }
+        });
+    }
+    document.addEventListener('click', outside);
+    document.addEventListener('keydown', outside);
+    window.addEventListener('hashchange', openFromHash);
+    document.addEventListener('livewire:navigated', boot);
+    window.__mxrBoot = boot;
+
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
 })();
 </script>

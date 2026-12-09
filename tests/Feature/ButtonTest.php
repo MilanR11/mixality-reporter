@@ -34,4 +34,51 @@ class ButtonTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/id="visorGrad"/', $html);
         $this->assertStringNotContainsString('<title>', $html);
     }
+
+    private function htmlWithReports(): string
+    {
+        config(['mixality-reporter.my_reports' => true]);
+        // routes of "my reports" are registered at boot: register them again for this test
+        (new \Mixality\Reporter\ReporterServiceProvider($this->app))->boot();
+        app('router')->getRoutes()->refreshNameLookups();
+
+        return $this->html();
+    }
+
+    public function test_root_has_detail_action_and_image_urls_with_placeholders(): void
+    {
+        $html = $this->htmlWithReports();
+
+        $zeros = str_repeat('0', 32);
+        $this->assertStringContainsString('data-detail-url="http://localhost/mixality-reporter/moje/'.$zeros.'"', $html);
+        $this->assertStringContainsString('data-action-url="http://localhost/mixality-reporter/akcia/'.$zeros.'"', $html);
+        $this->assertStringContainsString('data-image-url="http://localhost/mixality-reporter/obrazok/'.$zeros.'/__ID__"', $html);
+    }
+
+    public function test_no_inline_text_for_steps_in_package(): void
+    {
+        $lang = file_get_contents(__DIR__.'/../../lang/sk/messages.php');
+
+        foreach (['Testuje sa', 'Pracuje sa', 'Čaká na vás'] as $step) {
+            $this->assertStringNotContainsString($step, $lang);
+        }
+    }
+
+    public function test_script_guards_global_listeners(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('window.__mxrBoot', $html);
+        $this->assertStringContainsString('livewire:navigated', $html);
+        $this->assertSame(1, substr_count($html, "window.addEventListener('error'"));
+    }
+
+    public function test_reports_assets_render_cards_as_text_only(): void
+    {
+        $html = $this->htmlWithReports();
+
+        $this->assertStringContainsString('renderTimeline', $html);
+        $this->assertStringContainsString('renderCards', $html);
+        $this->assertStringNotContainsString('innerHTML', $html);
+    }
 }
