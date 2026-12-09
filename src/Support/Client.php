@@ -16,6 +16,20 @@ class Client
 {
     private const ENDPOINT = '/api/v1/site/requests';
 
+    public const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+    private const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+    /** Fields every card may have; the rest depends on its type (CARD_FIELDS). */
+    private const CARD_COMMON = ['id' => 64, 'type' => 40, 'at' => 40, 'author' => 255, 'state' => 20, 'fallback_text' => 5000];
+
+    private const CARD_FIELDS = [
+        'message' => ['text' => 5000],
+        'question' => ['text' => 5000, 'answer' => 5000, 'answered_by' => 255],
+        'offer' => ['text' => 5000, 'price' => 20, 'hours' => 100],
+        'reply_box' => [],
+    ];
+
     /**
      * @param  array{kind: string, title: string, text: string, page_url: ?string, name: string, email: string, context?: array<string, mixed>}  $data
      * @param  list<array{name: string, content: string}>  $files  file contents already read into memory
@@ -65,13 +79,13 @@ class Client
     /**
      * Latest reports of the given e-mail. A GET is safe to repeat once (with a fresh nonce and time).
      */
-    public function myRequests(string $email): ApiResult
+    public function myRequests(string $email, string $scope = 'own'): ApiResult
     {
         if (! $this->configured()) {
             return new ApiResult(false, notConfigured: true);
         }
 
-        $url = $this->url(self::ENDPOINT.'?'.http_build_query(['email' => $email]));
+        $url = $this->url(self::ENDPOINT.'?'.http_build_query(self::viewer($email, $scope)));
         $result = null;
 
         for ($attempt = 0; $attempt < 2; $attempt++) {
@@ -87,6 +101,93 @@ class Client
         }
 
         return $result;
+    }
+
+    /**
+     * One request with its cards. $ref is checked by the caller (32 hex chars).
+     */
+    public function detail(string $ref, string $email, string $scope): ApiResult
+    {
+        if (! $this->configured()) {
+            return new ApiResult(false, notConfigured: true);
+        }
+
+        try {
+            $url = $this->url(self::ENDPOINT.'/'.$ref.'?'.http_build_query(self::viewer($email, $scope)));
+
+            return $this->interpret($this->signedRequest('GET', $url, '')->get($url), false, true);
+        } catch (Throwable $e) {
+            return $this->failure($e);
+        }
+    }
+
+    /**
+     * Answer of a person of the site (message, answer to a question, decision on an offer). Sent once, never repeated:
+     * a repeat could post the message twice.
+     *
+     * @param  array{type: string, card_id?: string, data: array<string, mixed>, actor: array{name: string, email: string}, scope: string}  $payload
+     * @param  list<array{name: string, content: string}>  $files
+     */
+    public function action(string $ref, array $payload, array $files): ApiResult
+    {
+        if (! $this->configured()) {
+            return new ApiResult(false, notConfigured: true);
+        }
+
+        $payload['files'] = array_map(fn (array $f) => ['name' => $f['name'], 'sha256' => hash('sha256', $f['content'])], $files);
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($body === false || strlen($body) > Limits::MAX_PAYLOAD_BYTES) {
+            return new ApiResult(false, errorCode: 'encoding');
+        }
+
+        try {
+            $url = $this->url(self::ENDPOINT.'/'.$ref.'/actions');
+            $request = $this->signedRequest('POST', $url, $body);
+            foreach ($files as $f) {
+                $request = $request->attach('files[]', $f['content'], $f['name']);
+            }
+
+            return $this->interpret($request->post($url, ['payload' => $body]), false, true);
+        } catch (Throwable $e) {
+            return $this->failure($e);
+        }
+    }
+
+    /**
+     * Picture of a card. Only a real png/jpeg/webp (type from the content, not from the app's header), at most 10 MB.
+     *
+     * @return array{body: string, type: string}|null
+     */
+    public function image(string $ref, string $id, string $email, string $scope): ?array
+    {
+        if (! $this->configured()) {
+            return null;
+        }
+
+        try {
+            $url = $this->url(self::ENDPOINT.'/'.$ref.'/images/'.rawurlencode($id).'?'.http_build_query(self::viewer($email, $scope)));
+            $response = $this->signedRequest('GET', $url, '')->get($url);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $body = $response->successful() ? $response->body() : '';
+        if ($body === '' || strlen($body) > self::MAX_IMAGE_BYTES) {
+            return null;
+        }
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($body);
+
+        return in_array($type, self::IMAGE_TYPES, true) ? ['body' => $body, 'type' => $type] : null;
+    }
+
+    /**
+     * Query of the viewer. "own" is the app's default and is not sent (same signed URL as package 0.3).
+     *
+     * @return array{email: string, scope?: string}
+     */
+    private static function viewer(string $email, string $scope): array
+    {
+        return $scope === 'all' ? ['email' => $email, 'scope' => 'all'] : ['email' => $email];
     }
 
     private function configured(): bool
@@ -123,7 +224,7 @@ class Client
         ])->acceptJson()->asMultipart()->connectTimeout($timeout)->timeout($timeout);
     }
 
-    private function interpret(Response $response, bool $list): ApiResult
+    private function interpret(Response $response, bool $list, bool $detail = false): ApiResult
     {
         $status = $response->status();
         $json = $response->json();
@@ -137,6 +238,21 @@ class Client
                         $requests[] = $this->normalizeRow($row);
                     }
                 }
+            }
+
+            if ($detail) {
+                if (! is_array($json['request'] ?? null)) {
+                    return new ApiResult(false, $status, 'invalid_response');
+                }
+                $row = $this->normalizeRow($json['request']);
+                $row['cards'] = [];
+                foreach (array_slice(array_values((array) ($json['request']['cards'] ?? [])), 0, 100) as $card) {
+                    if (is_array($card) && ($normalized = $this->normalizeCard($card)) !== null) {
+                        $row['cards'][] = $normalized;
+                    }
+                }
+
+                return new ApiResult(true, $status, request: $row);
             }
 
             return new ApiResult(true, $status, requests: $requests, duplicate: ($json['duplicate'] ?? false) === true);
@@ -194,7 +310,77 @@ class Client
             'history' => $history,
             'replies' => $replies,
             'rejection_reason' => $this->scalar($row['rejection_reason'] ?? null, 5000),
+            // package 0.4 (app API with cards); missing in an older app
+            'step' => $this->scalar($row['step'] ?? null, 40),
+            'timeline' => $this->normalizeTimeline($row['timeline'] ?? null),
+            'reporter_name' => $this->scalar($row['reporter_name'] ?? null, 255),
+            'needs_action' => ($row['needs_action'] ?? false) === true,
+            'cards_count' => is_int($row['cards_count'] ?? null) ? max(0, $row['cards_count']) : null,
         ];
+    }
+
+    /**
+     * @return list<array{key: string, label: string, icon: string, at: ?string, done: bool, current: bool}>
+     */
+    private function normalizeTimeline(mixed $timeline): array
+    {
+        $out = [];
+        foreach (array_slice(array_values(is_array($timeline) ? $timeline : []), 0, 10) as $step) {
+            if (is_array($step) && ($key = $this->scalar($step['key'] ?? null, 40)) !== null) {
+                $out[] = [
+                    'key' => $key,
+                    'label' => (string) $this->scalar($step['label'] ?? null, 100),
+                    'icon' => (string) $this->scalar($step['icon'] ?? null, 40),
+                    'at' => $this->scalar($step['at'] ?? null, 40),
+                    'done' => ($step['done'] ?? false) === true,
+                    'current' => ($step['current'] ?? false) === true,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Only the known fields of the card's type; an unknown type keeps the common fields (shown as fallback_text).
+     *
+     * @param  array<mixed>  $card
+     * @return array<string, mixed>|null
+     */
+    private function normalizeCard(array $card): ?array
+    {
+        $out = [];
+        foreach (self::CARD_COMMON as $field => $max) {
+            $out[$field] = $this->scalar($card[$field] ?? null, $max);
+        }
+        if ($out['id'] === null || $out['type'] === null) {
+            return null;
+        }
+
+        foreach (self::CARD_FIELDS[$out['type']] ?? [] as $field => $max) {
+            $out[$field] = $this->scalar($card[$field] ?? null, $max);
+        }
+        if (in_array($out['type'], ['message', 'question'], true)) {
+            $out['images'] = [];
+            foreach (array_slice(array_values((array) ($card['images'] ?? [])), 0, 10) as $image) {
+                $id = is_array($image) ? $this->scalar($image['id'] ?? null, 40) : null;
+                if ($id !== null && preg_match('/^[A-Za-z0-9_-]+$/', $id)) {
+                    $out['images'][] = ['id' => $id, 'name' => (string) $this->scalar($image['name'] ?? null, 200)];
+                }
+            }
+        }
+        if ($out['type'] === 'question') {
+            $out['allow_other'] = ($card['allow_other'] ?? false) === true;
+            $out['options'] = [];
+            foreach (array_slice(array_values((array) ($card['options'] ?? [])), 0, 20) as $option) {
+                $id = is_array($option) ? $this->scalar($option['id'] ?? null, 64) : null;
+                if ($id !== null) {
+                    $out['options'][] = ['id' => $id, 'label' => (string) $this->scalar($option['label'] ?? null, 500)];
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

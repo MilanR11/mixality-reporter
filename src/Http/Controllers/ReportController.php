@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Support\ApiResult;
@@ -65,7 +66,7 @@ class ReportController extends Controller
                 return $this->noStore(response()->json(['ok' => false, 'message' => Text::get('no_email'), 'requests' => [], 'new_count' => 0], 403));
             }
 
-            $data = $this->myReports->present($request->user(), $reporter['email']);
+            $data = $this->myReports->present($request->user(), $reporter['email'], $this->scope());
         } catch (Throwable $e) {
             Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
             $data = ['ok' => false, 'stale' => false, 'message' => Text::get('my_reports.unavailable'), 'requests' => [], 'new_count' => 0];
@@ -84,13 +85,152 @@ class ReportController extends Controller
         try {
             $reporter = $this->reporter($request->user());
             if ($reporter !== null) {
-                $this->myReports->markSeen($request->user(), $reporter['email']);
+                $this->myReports->markSeen($request->user(), $reporter['email'], $this->scope());
             }
         } catch (Throwable $e) {
             Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
         }
 
         return $this->noStore(response()->json(['ok' => true]));
+    }
+
+    /**
+     * One request with its cards (opened from the list or from a link in an e-mail).
+     */
+    public function detail(Request $request, string $ref): JsonResponse
+    {
+        $this->ensureEnabled();
+
+        try {
+            $reporter = $this->reporter($request->user());
+            if ($reporter === null) {
+                return $this->noStore($this->json(false, Text::get('no_email'), 403));
+            }
+
+            $result = $this->client->detail($ref, $reporter['email'], $this->scope());
+            if ($result->ok) {
+                return $this->noStore(response()->json(['ok' => true, 'request' => $this->myReports->viewDetail($result->request)]));
+            }
+            $this->logFailure($result);
+
+            return $this->noStore($this->threadFailure($result));
+        } catch (Throwable $e) {
+            Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
+
+            return $this->noStore($this->json(false, Text::get('thread.unavailable'), 503));
+        }
+    }
+
+    /**
+     * Answer of the logged-in person to a request: message, answer to a question, decision on an offer.
+     * Actor and scope come from the server (auth user, gates), never from the browser. The app decides what is allowed.
+     */
+    public function action(Request $request, string $ref): JsonResponse
+    {
+        $this->ensureEnabled();
+
+        try {
+            $reporter = $this->reporter($request->user());
+            if ($reporter === null) {
+                return $this->noStore($this->json(false, Text::get('no_email'), 403));
+            }
+
+            $input = $this->actionInput($request);
+            [$files, $fileErrors] = $this->files($request);
+            if ($input === null || $fileErrors !== []) {
+                return $this->noStore($this->json(false, Text::get('invalid'), 422, $fileErrors));
+            }
+
+            $result = $this->client->action($ref, $input + ['actor' => $reporter, 'scope' => $this->scope()], $files);
+            if ($result->ok) {
+                $this->myReports->forgetFresh($request->user(), $reporter['email']);
+
+                return $this->noStore(response()->json(['ok' => true, 'request' => $this->myReports->viewDetail($result->request)]));
+            }
+            $this->logFailure($result);
+
+            return $this->noStore($this->threadFailure($result));
+        } catch (Throwable $e) {
+            Log::warning('mixality-reporter: neočakávaná chyba', ['exception' => class_basename($e)]);
+
+            return $this->noStore($this->json(false, Text::get('thread.failed'), 503));
+        }
+    }
+
+    /**
+     * Picture of a card, passed on from the app. Never served as anything but an image (sandbox, nosniff).
+     */
+    public function image(Request $request, string $ref, string $id)
+    {
+        $this->ensureEnabled();
+
+        $reporter = $this->reporter($request->user());
+        $image = $reporter === null ? null : $this->client->image($ref, $id, $reporter['email'], $this->scope());
+        if ($image === null) {
+            abort(404);
+        }
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['type'],
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+            'Content-Disposition' => 'inline',
+        ]);
+    }
+
+    /**
+     * "all" only for the gate mixality-report-all of the site; the browser cannot choose it.
+     */
+    private function scope(): string
+    {
+        $gate = (string) config('mixality-reporter.gate_all', 'mixality-report-all');
+
+        return $gate !== '' && Gate::allows($gate) ? 'all' : 'own';
+    }
+
+    /**
+     * @return array{type: string, card_id?: string, data: array<string, string>}|null
+     */
+    private function actionInput(Request $request): ?array
+    {
+        $type = $request->input('type');
+        if (! is_string($type) || ! preg_match('/^[a-z_]{1,40}$/', $type)) {
+            return null;
+        }
+
+        $data = [];
+        foreach (['text' => Limits::MAX_TEXT, 'option' => 64, 'other_text' => Limits::MAX_TEXT, 'comment' => Limits::MAX_TEXT] as $field => $max) {
+            $value = $request->input($field);
+            if (is_string($value) && trim($value) !== '') {
+                if (mb_strlen(trim($value)) > $max) {
+                    return null;
+                }
+                $data[$field] = trim($value);
+            }
+        }
+
+        $input = ['type' => $type];
+        $card = $request->input('card_id');
+        if (is_string($card) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $card)) {
+            $input['card_id'] = $card;
+        }
+        $input['data'] = $data;
+
+        return $input;
+    }
+
+    private function threadFailure(ApiResult $result): JsonResponse
+    {
+        return match (true) {
+            $result->notConfigured => $this->json(false, Text::get('not_configured'), 503),
+            $result->status === 404 => $this->json(false, Text::get('thread.not_found'), 404),
+            $result->status === 409 => $this->json(false, Text::get('thread.closed'), 409),
+            $result->status === 422 => $this->json(false, Text::get('invalid'), 422, $this->fieldErrors($result->errors)),
+            $result->status === 429 => $this->json(false, Text::get('rate_limited'), 429),
+            $result->status === 401 => $this->json(false, Text::get('link_misconfigured'), 502),
+            default => $this->json(false, Text::get('thread.unavailable'), 503),
+        };
     }
 
     private function ensureEnabled(): void

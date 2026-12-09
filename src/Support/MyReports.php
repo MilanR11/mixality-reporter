@@ -34,9 +34,9 @@ class MyReports
     /**
      * @return array{ok: bool, stale: bool, message: ?string, requests: list<array<string, mixed>>, new_count: int}
      */
-    public function present(Authenticatable $user, string $email): array
+    public function present(Authenticatable $user, string $email, string $scope = 'own'): array
     {
-        $loaded = $this->load($user, $email);
+        $loaded = $this->load($user, $email, $scope);
         if ($loaded['requests'] === null) {
             return ['ok' => false, 'stale' => false, 'message' => Text::get($loaded['message'] ?? 'my_reports.unavailable'), 'requests' => [], 'new_count' => 0];
         }
@@ -62,9 +62,9 @@ class MyReports
     /**
      * Marks everything in the last known copy as seen (the user has just opened the list).
      */
-    public function markSeen(Authenticatable $user, string $email): void
+    public function markSeen(Authenticatable $user, string $email, string $scope = 'own'): void
     {
-        $copy = Cache::get($this->key('last', $user, $email));
+        $copy = Cache::get($this->key('last', $user, $email, $scope));
         if (! is_array($copy) || ! is_array($copy['requests'] ?? null)) {
             return;
         }
@@ -87,7 +87,9 @@ class MyReports
     public function forgetFresh(Authenticatable $user, string $email): void
     {
         try {
-            Cache::forget($this->key('fresh', $user, $email));
+            foreach (['own', 'all'] as $scope) {
+                Cache::forget($this->key('fresh', $user, $email, $scope));
+            }
         } catch (Throwable) {
             // The cache must never break sending of a report.
         }
@@ -96,33 +98,33 @@ class MyReports
     /**
      * @return array{requests: ?list<array<string, mixed>>, stale: bool, message: ?string}
      */
-    private function load(Authenticatable $user, string $email): array
+    private function load(Authenticatable $user, string $email, string $scope): array
     {
-        $fresh = Cache::get($this->key('fresh', $user, $email));
+        $fresh = Cache::get($this->key('fresh', $user, $email, $scope));
         if (is_array($fresh) && is_array($fresh['requests'] ?? null)) {
             return ['requests' => $fresh['requests'], 'stale' => false, 'message' => null];
         }
 
-        $last = Cache::get($this->key('last', $user, $email));
+        $last = Cache::get($this->key('last', $user, $email, $scope));
         $lastRows = is_array($last) && is_array($last['requests'] ?? null) ? $last['requests'] : null;
 
         // Pause after a failure or 429: the app is not called, the last known copy is shown.
-        $pause = Cache::get($this->key('pause', $user, $email));
+        $pause = Cache::get($this->key('pause', $user, $email, $scope));
         if ($pause !== null) {
             return ['requests' => $lastRows, 'stale' => $lastRows !== null, 'message' => is_string($pause) ? $pause : 'my_reports.unavailable'];
         }
 
         try {
-            $result = $this->client->myRequests($email);
+            $result = $this->client->myRequests($email, $scope);
         } catch (Throwable) {
             $result = new ApiResult(false, exceptionClass: 'Throwable');
         }
 
         if ($result->ok) {
             $copy = ['at' => now()->getTimestamp(), 'requests' => $result->requests];
-            Cache::put($this->key('fresh', $user, $email), $copy, self::TTL);
-            Cache::put($this->key('last', $user, $email), $copy, self::LAST_TTL);
-            Cache::forget($this->key('pause', $user, $email));
+            Cache::put($this->key('fresh', $user, $email, $scope), $copy, self::TTL);
+            Cache::put($this->key('last', $user, $email, $scope), $copy, self::LAST_TTL);
+            Cache::forget($this->key('pause', $user, $email, $scope));
 
             return ['requests' => $result->requests, 'stale' => false, 'message' => null];
         }
@@ -130,7 +132,7 @@ class MyReports
         $this->logFailure($result);
         $message = $this->messageKey($result);
         // Also for 429: the next try is at the earliest in 15 minutes.
-        Cache::put($this->key('pause', $user, $email), $message, self::TTL);
+        Cache::put($this->key('pause', $user, $email, $scope), $message, self::TTL);
 
         return ['requests' => $lastRows, 'stale' => $lastRows !== null, 'message' => $message];
     }
@@ -232,7 +234,38 @@ class MyReports
             ], (array) ($row['replies'] ?? [])),
             'rejection_reason' => $row['rejection_reason'] ?? null,
             'is_new' => $isNew,
+            'step' => $row['step'] ?? null,
+            'timeline' => $this->viewTimeline((array) ($row['timeline'] ?? [])),
+            'reporter_name' => $row['reporter_name'] ?? null,
+            'needs_action' => ($row['needs_action'] ?? false) === true,
         ];
+    }
+
+    /**
+     * One request with cards, dates formatted for the site. Not cached: it is opened on a click.
+     *
+     * @param  array<string, mixed>  $request  normalized by Client
+     * @return array<string, mixed>
+     */
+    public function viewDetail(array $request): array
+    {
+        $view = $this->view($request, false);
+        $view['cards'] = array_map(function (array $card) {
+            $card['at'] = $this->format($card['at'] ?? null);
+
+            return $card;
+        }, (array) ($request['cards'] ?? []));
+
+        return $view;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $timeline
+     * @return list<array<string, mixed>>
+     */
+    private function viewTimeline(array $timeline): array
+    {
+        return array_values(array_map(fn (array $step) => ['at' => $this->format($step['at'] ?? null)] + $step, $timeline));
     }
 
     private function format(mixed $value): string
@@ -248,8 +281,9 @@ class MyReports
         }
     }
 
-    private function key(string $part, Authenticatable $user, string $email): string
+    private function key(string $part, Authenticatable $user, string $email, string $scope = 'own'): string
     {
-        return 'mixality-reporter:my:'.$part.':'.$user->getAuthIdentifier().':'.sha1(strtolower($email));
+        // "own" keeps the key of package 0.3 (no cache is lost on update); "all" has its own copy.
+        return 'mixality-reporter:my:'.$part.':'.$user->getAuthIdentifier().':'.sha1(strtolower($email)).($scope === 'all' ? ':all' : '');
     }
 }

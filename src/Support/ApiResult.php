@@ -20,6 +20,8 @@ final class ApiResult
         public readonly ?string $exceptionClass = null,
         public readonly bool $notConfigured = false,
         public readonly bool $duplicate = false,
+        /** Detail one request with cards (detail and actions, package 0.4). */
+        public readonly ?array $request = null,
     ) {
     }
 }

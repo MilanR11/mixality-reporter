@@ -35,6 +35,12 @@ return [
     'gate' => 'mixality-report',
 
     /*
+    | Gate of people who see ALL reports of the site (owner, admins) and may answer them. Without a definition
+    | everybody sees only their own reports.
+    */
+    'gate_all' => 'mixality-report-all',
+
+    /*
     | Connection timeout and total timeout in seconds (max 10).
     */
     'timeout' => 10,

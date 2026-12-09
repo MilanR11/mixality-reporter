@@ -72,6 +72,10 @@ class ReporterServiceProvider extends ServiceProvider
                     Route::get('/moje', [ReportController::class, 'index'])->name('mixality-reporter.index');
                     Route::get('/moje/data', [ReportController::class, 'data'])->name('mixality-reporter.data');
                     Route::post('/moje/seen', [ReportController::class, 'seen'])->name('mixality-reporter.seen');
+                    Route::get('/moje/{ref}', [ReportController::class, 'detail'])->where('ref', '[0-9a-f]{32}')->name('mixality-reporter.detail');
+                    Route::post('/akcia/{ref}', [ReportController::class, 'action'])->where('ref', '[0-9a-f]{32}')->name('mixality-reporter.action');
+                    Route::get('/obrazok/{ref}/{id}', [ReportController::class, 'image'])
+                        ->where(['ref' => '[0-9a-f]{32}', 'id' => '[A-Za-z0-9_-]{1,40}'])->name('mixality-reporter.image');
                 }
             });
     }

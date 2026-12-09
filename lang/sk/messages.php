@@ -70,6 +70,12 @@ return [
     ],
 
     // My reports
+    'thread' => [
+        'unavailable' => 'Požiadavku sa teraz nepodarilo načítať, skúste to neskôr.',
+        'failed' => 'Odpoveď sa nepodarilo odoslať. Text ostal vo formulári, skúste to o chvíľu.',
+        'closed' => 'Požiadavka je už uzavretá.',
+        'not_found' => 'Požiadavku sme nenašli.',
+    ],
     'my_reports' => [
         'title' => 'Moje hlásenia',
         'empty' => 'Zatiaľ ste nenahlásili nič.',
