@@ -1,5 +1,9 @@
 # Zmeny
 
+## 0.4.1
+
+- Text tlačidla je pri prejdení myšou biely (predtým tmavý na tmavom).
+
 ## 0.4.0
 
 Vyžaduje appku s API reportera 0.4 (karty). So staršou appkou funguje ako 0.3.

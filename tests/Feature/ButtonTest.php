@@ -97,4 +97,9 @@ class ButtonTest extends TestCase
         $this->assertStringContainsString('mxr-zoom', $html);
         $this->assertStringContainsString('function zoom(', $html);
     }
+
+    public function test_hover_text_is_readable(): void
+    {
+        $this->assertStringContainsString('.mxr-open:hover{background:#111827;color:#fff', $this->html());
+    }
 }

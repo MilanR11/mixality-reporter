@@ -3,7 +3,7 @@
 .mxr-open{position:fixed;right:1rem;bottom:1rem;z-index:2147483000;padding:.6rem 1rem;border:0;border-radius:999px;background:#1f2937;color:#fff;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .mxr-open{display:inline-flex;align-items:center;gap:.5rem;box-sizing:border-box;min-width:48px;height:48px;padding:0;justify-content:center;transition:padding .2s ease}
 .mxr-open{background:#fff;color:#0A1A42;border:1px solid #dbe3f4}.mxr-open:hover{background:#f1f5ff}.mxr-logo{flex:none;display:block}
-.mxr-open:hover{background:#111827}
+.mxr-open:hover{background:#111827;color:#fff;border-color:#111827}
 .mxr-open:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 .mxr-ico{flex:none;width:24px;height:24px}
 .mxr-label-txt{display:none;white-space:nowrap}
