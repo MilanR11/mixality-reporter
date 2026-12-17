@@ -53,11 +53,11 @@ class AuthorizationTest extends TestCase
         $this->assertContains('can:mixality-report', $middleware);
     }
 
-    public function test_my_reports_page_is_off_by_default(): void
+    public function test_my_reports_page_is_on_by_default(): void
     {
-        $this->assertFalse(Route::has('mixality-reporter.index'));
-        $this->assertFalse(Route::has('mixality-reporter.data'));
-        $this->assertFalse(Route::has('mixality-reporter.seen'));
+        $this->assertTrue(Route::has('mixality-reporter.index'));
+        $this->assertTrue(Route::has('mixality-reporter.data'));
+        $this->assertTrue(Route::has('mixality-reporter.seen'));
         $this->assertTrue(Route::has('mixality-reporter.store'));
     }
 

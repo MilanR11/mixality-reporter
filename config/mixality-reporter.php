@@ -72,7 +72,7 @@ return [
     /*
     | Enables the "My reports" page (GET <prefix>/moje).
     */
-    'my_reports' => false,
+    'my_reports' => true,
 
     /*
     | Errors of the site (exceptions with status 500) go to the Mixality app, at most once per 10 minutes per error,

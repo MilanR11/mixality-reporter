@@ -62,7 +62,7 @@ php artisan vendor:publish --tag=mixality-reporter-views    # views/vendor/mixal
 | `gate` | `mixality-report` | názov gate |
 | `timeout` | `10` | sekundy (najviac 10) |
 | `locale` | `sk` | jazyk textov balíčka, nezávislý od `app.locale` webu |
-| `my_reports` | `false` | zapne „Moje hlásenia“: záložku v okne, číslo noviniek na tlačidle a stránku `/moje` |
+| `my_reports` | `true` | zapína „Moje hlásenia“: záložku v okne, číslo noviniek na tlačidle a stránku `/moje` |
 | `timezone` | `null` | časové pásmo dátumov v „Moje hlásenia“, napr. `Europe/Bratislava`; `null` = `app.timezone` webu |
 | `app_version` | `env('APP_VERSION')` | verzia webu, ktorá sa pošle s hlásením; bez hodnoty sa použije 7 znakov hashu z `.git/HEAD` (ak web má priečinok `.git`), inak sa verzia nepošle |
 | `role` | `null` | názov triedy, ktorá povie rolu nahlasovateľa (nižšie); `null` = rola sa nepošle |
@@ -154,8 +154,8 @@ Appka pole `context` doplní v úlohe #14 (projekt Mixality app); stará appka h
 
 ## 7. Moje hlásenia (voliteľné)
 
-V configu nastavte `'my_reports' => true` (po zmene `php artisan config:clear`, pri `route:cache` aj `route:clear`).
-Zapnú sa:
+Zapnuté od 0.4.4; vypnúť sa dá cez `'my_reports' => false` v publikovanom configu (po zmene `php artisan config:clear`,
+pri `route:cache` aj `route:clear`). Obsahuje:
 
 - **červené číslo na tlačidle** „Nahlásiť chybu alebo zmenu“: počet vlastných hlásení, ktorých zmenu (`updated_at`) používateľ
   ešte nevidel. Po otvorení záložky „Moje hlásenia“ zmizne;

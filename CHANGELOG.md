@@ -1,5 +1,9 @@
 # Zmeny
 
+## 0.4.4
+
+- „Moje hlásenia“ sú predvolene zapnuté (`my_reports => true`). Kto ich nechce, vypne ich v publikovanom configu.
+
 ## 0.4.3
 
 - Na iPhone/iPade tlačidlo „Priložiť snímku z galérie“ (Safari nevie zachytiť obrazovku).
