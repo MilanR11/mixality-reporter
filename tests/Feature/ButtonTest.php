@@ -119,4 +119,27 @@ class ButtonTest extends TestCase
         $this->assertStringContainsString('data-mxr-pick-input', $html);
         $this->assertStringContainsString('Priložiť snímku z galérie', $html);
     }
+
+    public function test_screenshot_can_be_drawn_on_and_written_into(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('window.mxrEditor', $html);
+        foreach (['Kresliť a písať', 'Pero', 'Šípka', 'Krúžok', 'Obdĺžnik', 'Text', 'Späť', 'Hotovo'] as $label) {
+            $this->assertStringContainsString($label, $html);
+        }
+        $this->assertStringNotContainsString('innerHTML', $html);
+        $this->assertStringNotContainsString('mixality-reporter::messages.', $html);
+    }
+
+    /** Writes the rendered button for scripts/skuska-editora.mjs. */
+    public function test_dump_page_for_browser_check(): void
+    {
+        $file = getenv('MXR_DUMP');
+        if (! $file) {
+            $this->markTestSkipped('only for the browser check');
+        }
+        file_put_contents($file, '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>Skúšobná stránka</h1>'.$this->html().'</body></html>');
+        $this->assertFileExists($file);
+    }
 }

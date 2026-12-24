@@ -1,5 +1,9 @@
 # Zmeny
 
+## 0.5.0
+
+- Do snímky obrazovky (aj do obrázka z galérie) sa dá priamo kresliť a písať: pero, šípka, krúžok, obdĺžnik, text, štyri farby, „Späť“. Editor sa po odfotení otvorí sám cez celú obrazovku; vrátiť sa doň dá tlačidlom „Kresliť a písať“ alebo ťuknutím na náhľad.
+
 ## 0.4.4
 
 - „Moje hlásenia“ sú predvolene zapnuté (`my_reports => true`). Kto ich nechce, vypne ich v publikovanom configu.

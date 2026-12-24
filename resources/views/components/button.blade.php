@@ -34,6 +34,8 @@
 .mxr-shot-preview{display:flex;align-items:flex-start;gap:.5rem}
 .mxr-shot-preview[hidden]{display:none}
 .mxr-shot-preview img{max-width:12rem;max-height:8rem;border:1px solid #9ca3af;border-radius:.3rem}
+.mxr-shot-preview img.mxr-editable{cursor:pointer}
+.mxr-shot-tools{display:flex;flex-direction:column;gap:.5rem}
 .mxr-open{overflow:visible}
 .mxr-badge{position:absolute;top:-.45rem;right:-.3rem;box-sizing:border-box;min-width:1.35rem;height:1.35rem;padding:0 .35rem;border-radius:999px;background:#dc2626;color:#fff;font:700 12px/1.35rem system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
 .mxr-badge[hidden]{display:none}
@@ -58,6 +60,7 @@
 @if ($myReportsUrl)
     @include('mixality-reporter::partials.reports-assets')
 @endif
+@include('mixality-reporter::partials.editor')
 
 <div data-mxr-root
      data-action="{{ $action }}"
@@ -87,6 +90,22 @@
          'screenshot_failed' => $t('screenshot_failed'),
          'screenshot_alt' => $t('screenshot_alt'),
          'screenshot_remove' => $t('screenshot_remove'),
+         'screenshot_edit' => $t('screenshot_edit'),
+         'editor_title' => $t('editor.editor_title'),
+         'tool_pen' => $t('editor.tool_pen'),
+         'tool_arrow' => $t('editor.tool_arrow'),
+         'tool_ellipse' => $t('editor.tool_ellipse'),
+         'tool_rect' => $t('editor.tool_rect'),
+         'tool_text' => $t('editor.tool_text'),
+         'color_red' => $t('editor.color_red'),
+         'color_yellow' => $t('editor.color_yellow'),
+         'color_blue' => $t('editor.color_blue'),
+         'color_black' => $t('editor.color_black'),
+         'undo' => $t('editor.undo'),
+         'cancel' => $t('editor.cancel'),
+         'done' => $t('editor.done'),
+         'discard' => $t('editor.discard'),
+         'text_placeholder' => $t('editor.text_placeholder'),
          'new' => $t('my_reports.new'),
          'number' => $t('my_reports.number'),
          'history' => $t('my_reports.history'),
@@ -252,7 +271,9 @@
         var pickInput = root.querySelector('[data-mxr-pick-input]');
         var shotBox = root.querySelector('[data-mxr-shot-preview]');
         var opener = root.querySelector('[data-mxr-open]');
-        var shot = null; // { blob, name, url }
+        var shot = null; // { blob, name, url, original, image, shapes }
+        var closeEditor = null;
+        var encoding = null; // promise while the marks are being drawn into the picture
 
         function show(kind, text, list) {
             box.hidden = false;
@@ -396,6 +417,7 @@
 
         // --- Screenshot (only where the browser can do it; not on phones) ---
         function clearShot() {
+            if (closeEditor) { closeEditor(); closeEditor = null; }
             if (shot) { URL.revokeObjectURL(shot.url); }
             shot = null;
             shotBox.textContent = '';
@@ -404,18 +426,88 @@
 
         function setShot(blob, name) {
             clearShot();
-            shot = { blob: blob, name: name, url: URL.createObjectURL(blob) };
+            var current = shot = {
+                blob: blob, name: name, url: URL.createObjectURL(blob),
+                original: { blob: blob, name: name }, image: null, shapes: []
+            };
             var img = document.createElement('img');
-            img.src = shot.url;
+            img.src = current.url;
             img.alt = msg.screenshot_alt;
+            var tools = document.createElement('div');
+            tools.className = 'mxr-shot-tools';
+            var edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'mxr-btn';
+            edit.setAttribute('data-mxr-edit', '');
+            edit.textContent = msg.screenshot_edit;
+            edit.hidden = true;
             var remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'mxr-btn mxr-secondary';
             remove.textContent = msg.screenshot_remove;
             remove.addEventListener('click', clearShot);
+            tools.appendChild(edit);
+            tools.appendChild(remove);
             shotBox.appendChild(img);
-            shotBox.appendChild(remove);
+            shotBox.appendChild(tools);
             shotBox.hidden = false;
+
+            // drawing starts from the picture without marks, so "Undo" works also after reopening
+            var image = new Image();
+            var source = URL.createObjectURL(blob);
+            image.onload = function () {
+                URL.revokeObjectURL(source);
+                if (shot !== current) { return; }
+                current.image = image;
+                edit.hidden = false;
+                img.classList.add('mxr-editable');
+                edit.addEventListener('click', editShot);
+                img.addEventListener('click', editShot);
+                editShot();
+            };
+            // a picture the browser cannot read is sent as it is
+            image.onerror = function () { URL.revokeObjectURL(source); };
+            image.src = source;
+        }
+
+        function editShot() {
+            var current = shot;
+            if (!current || !current.image || encoding || submit.disabled || !dialog.open) { return; }
+            closeEditor = window.mxrEditor.open({
+                root: root,
+                image: current.image,
+                shapes: current.shapes,
+                msg: msg,
+                onDone: function (shapes) {
+                    closeEditor = null;
+                    applyShapes(current, shapes);
+                }
+            });
+        }
+
+        function applyShapes(current, shapes) {
+            var changed = shapes.length !== current.shapes.length
+                || shapes.some(function (s, i) { return s !== current.shapes[i]; });
+            // a big photo from the gallery is made smaller even without marks
+            var fits = current.original.blob.size <= maxFileBytes;
+            if (!changed && (shapes.length || fits)) { return; }
+            var result = !shapes.length && fits
+                ? Promise.resolve(current.original)
+                : Promise.resolve().then(function () { return encodeCanvas(window.mxrEditor.render(current.image, shapes)); });
+
+            encoding = result.then(function (file) {
+                encoding = null;
+                if (shot !== current) { return; }
+                current.shapes = shapes;
+                current.blob = file.blob;
+                current.name = file.name;
+                URL.revokeObjectURL(current.url);
+                current.url = URL.createObjectURL(file.blob);
+                shotBox.querySelector('img').src = current.url;
+            }, function () {
+                encoding = null;
+                show('err', msg.screenshot_failed);
+            });
         }
 
         function toBlob(canvas, type, quality) {
@@ -424,29 +516,35 @@
             });
         }
 
-        // One frame of the video -> PNG (at most 1920 px wide); too big for the limit -> JPEG 0.8, then smaller.
-        function renderShot(video) {
-            var w = video.videoWidth, h = video.videoHeight;
-            if (!w || !h) { return Promise.reject(new Error('empty')); }
-            var canvas = document.createElement('canvas');
-            function draw(maxWidth) {
-                var k = Math.min(1, maxWidth / w);
-                canvas.width = Math.max(1, Math.round(w * k));
-                canvas.height = Math.max(1, Math.round(h * k));
-                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-            }
-            draw(1920);
+        // PNG; too big for the limit -> JPEG 0.8, then at most 1280 px wide.
+        function encodeCanvas(canvas) {
             return toBlob(canvas, 'image/png').then(function (png) {
                 if (png.size <= maxFileBytes) { return { blob: png, name: shotName + '.png' }; }
                 return toBlob(canvas, 'image/jpeg', 0.8).then(function (jpg) {
                     if (jpg.size <= maxFileBytes) { return { blob: jpg, name: shotName + '.jpg' }; }
-                    draw(1280);
-                    return toBlob(canvas, 'image/jpeg', 0.8).then(function (small) {
+                    var smaller = scaled(canvas, canvas.width, canvas.height, 1280);
+                    return toBlob(smaller, 'image/jpeg', 0.8).then(function (small) {
                         if (small.size > maxFileBytes) { throw new Error('size'); }
                         return { blob: small, name: shotName + '.jpg' };
                     });
                 });
             });
+        }
+
+        function scaled(source, w, h, maxWidth) {
+            var k = Math.min(1, maxWidth / w);
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * k));
+            canvas.height = Math.max(1, Math.round(h * k));
+            canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+            return canvas;
+        }
+
+        // One frame of the video, at most 1920 px wide.
+        function renderShot(video) {
+            var w = video.videoWidth, h = video.videoHeight;
+            if (!w || !h) { return Promise.reject(new Error('empty')); }
+            return encodeCanvas(scaled(video, w, h, 1920));
         }
 
         function takeShot() {
@@ -516,6 +614,8 @@
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             if (submit.disabled) { return; }
+            // "Send" right after "Done": wait for the picture with the marks
+            if (encoding) { encoding.then(function () { form.requestSubmit(); }); return; }
 
             var errors = clientErrors(form.querySelector('input[type=file]').files);
             if (errors.length) { show('err', msg.invalid, errors); return; }

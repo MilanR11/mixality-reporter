@@ -145,6 +145,9 @@ Okrem druhu, názvu, popisu, odkazu na stránku, mena a e-mailu (z prihlásenéh
   (`getDisplayMedia`, vyžaduje HTTPS), balíček z toho vezme jeden obrázok (najviac 1920 px na šírku, PNG; nad 10 MB JPEG),
   hneď zastaví zdieľanie a ukáže náhľad s možnosťou odstrániť. Odíde ako príloha `snimka-obrazovky.png` (resp. `.jpg`)
   a počíta sa do limitov príloh. Tam, kde to prehliadač nevie (mobily, HTTP), sa tlačidlo neukáže.
+- **Kreslenie do snímky:** po odfotení (na iPhone po výbere z galérie) sa otvorí editor – pero, šípka, krúžok, obdĺžnik,
+  text, farby a „Späť“. Odošle sa jeden obyčajný obrázok so značkami; nič sa nikam neposiela pred tlačidlom „Odoslať“.
+  Skúška editora v prehliadači: `scripts/skuska-editora.mjs` (návod na začiatku súboru).
 - Celý `context` sa skracuje pod 16 KB (najprv `js_errors`, potom `server_errors`).
 
 **Nikdy sa neposiela:** obsah formulárov stránky, cookies, session, localStorage, hlavičky požiadavky, hodnoty `.env`,
