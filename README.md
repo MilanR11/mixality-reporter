@@ -1,6 +1,6 @@
 # mixality/reporter
 
-Verzia **0.3.2** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
+Verzia **0.6.0** (zmeny v [CHANGELOG.md](CHANGELOG.md)).
 
 Laravel balíček (Laravel 11–13, PHP ^8.2) na hlásenia z webu zákazníka do app.mixality.sk. Prihlásený používateľ,
 ktorému to web dovolí, cez tlačidlo na webe nahlási chybu, zmenu alebo otázku. Balíček hlásenie podpíše (HMAC-SHA256)
@@ -21,16 +21,12 @@ Tajný kľúč webu je iba na serveri: nikdy sa nedostane do HTML, JS, odpovede,
 
 ## 2. Inštalácia do webu
 
-Balíček je vo verejnom repozitári na GitHube; pridajte ho ako `vcs` repozitár (token netreba).
+Balíček je vo verejnom repozitári na GitHube, token netreba:
 
 ```sh
-composer config repositories.mixality-reporter vcs <URL-PRIVATNEHO-REPOZITARA>
-composer config --auth github-oauth.github.com <TOKEN>     # alebo gitlab-token / http-basic podľa hostingu repozitára
-composer require mixality/reporter:dev-main                 # po vydaní tagu: mixality/reporter:^0.2
+composer config repositories.mixality-reporter vcs https://github.com/MilanR11/mixality-reporter.git
+composer require mixality/reporter:^0.6
 ```
-
-Token nikdy necommitujte: `composer config --auth` ho zapíše do `auth.json`, ktorý patrí do `.gitignore` webu
-(alebo použite globálny `--global`, alebo premennú `COMPOSER_AUTH` na serveri).
 
 ServiceProvider sa zaregistruje sám (auto-discovery).
 
@@ -116,13 +112,13 @@ Vložte komponent do hlavného layoutu, čo najvyššie v `<body>` (JS chyby str
 <x-mixality-reporter::button />
 ```
 
-Zobrazí plávajúce tlačidlo vpravo dole (`.mxr-open`; polohu možno prepísať vlastným CSS), predvolene zbalené do malého
-okrúhleho tlačidla s ikonou. Prvé ťuknutie ho rozbalí na „Nahlásiť chybu alebo zmenu“, ďalšie otvorí okno. Zbalí sa klikom
-mimo, klávesom Esc, zatvorením okna alebo po 5 s bez akcie (nie kým je nad ním myš alebo na ňom fokus z klávesnice).
-Okno obsahuje formulár (druh, názov, popis, prílohy).
-Odkaz na aktuálnu stránku sa doplní sám. Komponent sa vykreslí iba prihlásenému používateľovi, ktorý prejde gate,
-a iba ak sú nastavené `url`, `key` a `secret`. Vlastné malé CSS a JS (bez npm, bez buildu, bez Tailwindu) je priamo
-v komponente a používa triedy s predponou `mxr-`.
+Zobrazí vpravo dole okrúhle tlačidlo s hlavou Mixa (`.mxr-open`; polohu možno prepísať vlastným CSS) a číslom noviniek.
+Jeden klik otvorí okno: na mobile cez celú obrazovku, na počítači úvod ako malé okno v rohu a ostatné ako veľké okno
+s menu vľavo. Okno má záložky Domov, Hlásenia, Novinky a Kontakt, svetlý aj tmavý režim podľa zariadenia. Zavrie sa
+krížikom, klávesom Esc alebo klikom mimo; rozpísaný text sa nestratí, kým sa stránka neobnoví.
+Komponent sa vykreslí iba prihlásenému používateľovi, ktorý prejde gate, a iba ak sú nastavené `url`, `key` a `secret`.
+CSS a JS (bez npm, bez buildu, bez Tailwindu) sú priamo v komponente a používajú triedy s predponou `mxr-`; obrázky
+a písmo posiela routa `<prefix>/subor/{name}` až po otvorení okna (hlava na tlačidle hneď).
 
 Ak web používa prísnu Content-Security-Policy bez `unsafe-inline` (pre `style-src` a `script-src`), inline CSS a JS
 komponentu sa zablokujú; treba ich povoliť (nonce) alebo publikovať a upraviť views.
@@ -141,13 +137,13 @@ Okrem druhu, názvu, popisu, odkazu na stránku, mena a e-mailu (z prihlásenéh
 - **Prehliadač (vanilla JS v komponente):** `js_errors` (najviac 5 chýb `error` a `unhandledrejection` od načítania stránky),
   `browser`, `viewport`, `device` (šírka < 768 px mobile, < 1024 px tablet, od 1024 px s `pointer:coarse` tablet, inak desktop),
   `locale`, `timezone`, `client_time`. Prehliadačové údaje sú nedôveryhodné: server ich prijme iba cez prísny zoznam.
-- **Snímka obrazovky:** v okne je tlačidlo „Pridať snímku obrazovky“. Prehliadač sa sám opýta, čo chce používateľ zdieľať
+- **Snímka obrazovky:** vo formulári je tlačidlo na odfotenie stránky. Prehliadač sa sám opýta, čo chce používateľ zdieľať
   (`getDisplayMedia`, vyžaduje HTTPS), balíček z toho vezme jeden obrázok (najviac 1920 px na šírku, PNG; nad 10 MB JPEG),
   hneď zastaví zdieľanie a ukáže náhľad s možnosťou odstrániť. Odíde ako príloha `snimka-obrazovky.png` (resp. `.jpg`)
   a počíta sa do limitov príloh. Tam, kde to prehliadač nevie (mobily, HTTP), sa tlačidlo neukáže.
 - **Kreslenie do snímky:** po odfotení (na iPhone po výbere z galérie) sa otvorí editor – pero, šípka, krúžok, obdĺžnik,
   text, farby a „Späť“. Odošle sa jeden obyčajný obrázok so značkami; nič sa nikam neposiela pred tlačidlom „Odoslať“.
-  Skúška editora v prehliadači: `scripts/skuska-editora.mjs` (návod na začiatku súboru).
+  Skúška v prehliadači: `scripts/skuska-okna.mjs` (celé okno) a `scripts/skuska-editora.mjs` (kreslenie), návod je na začiatku súborov.
 - Celý `context` sa skracuje pod 16 KB (najprv `js_errors`, potom `server_errors`).
 
 **Nikdy sa neposiela:** obsah formulárov stránky, cookies, session, localStorage, hlavičky požiadavky, hodnoty `.env`,
@@ -155,16 +151,32 @@ správy výnimiek ani hodnoty premenných.
 
 Appka pole `context` doplní v úlohe #14 (projekt Mixality app); stará appka ho ticho ignoruje, takže balíček funguje s oboma.
 
+## Čo je v okne (od 0.6)
+
+Všetko okrem hlásení zapína a vypína **appka pri projekte** (Reporter), na webe netreba nič nastavovať. Staršia appka
+nové adresy nepozná: okno potom ukáže hlásenia, formulár a e-mail ako predtým.
+
+- **Domov:** čo čaká na používateľa, či web funguje, oznam o údržbe, posledná novinka.
+- **Hlásenie:** názov sa nevypĺňa, vytvorí sa z prvej vety. „Nedá sa kvôli tomu pracovať“ ho označí ako súrne. Na počítači
+  sa kreslí priamo vo formulári, na mobile cez celú obrazovku.
+- **Mixo (chat):** asistent, ktorý odpovedá na otázky o webe, povie stav hlásení a z opisu pripraví hlásenie. Odošle ho
+  vždy až človek. Čo nevie, ponúkne poslať Milanovi. V okne je napísané, že nie je človek. Predvolene vypnutý.
+- **Novinky, Kontakt:** čo na webe pribudlo, telefón, „Zavolajte mi“, e-mail, zmluva a dohoda.
+- **Poradie želaní** a **„Funguje to?“** po dokončení.
+
+Každé volanie appky ide cez server webu, ktorý dopĺňa meno, e-mail a rozsah podľa brán. Výpadok appky nikdy neskončí
+chybou 500: okno ukáže, že sa nepodarilo pripojiť, a kontakt.
+
 ## 7. Moje hlásenia (voliteľné)
 
 Zapnuté od 0.4.4; vypnúť sa dá cez `'my_reports' => false` v publikovanom configu (po zmene `php artisan config:clear`,
 pri `route:cache` aj `route:clear`). Obsahuje:
 
-- **červené číslo na tlačidle** „Nahlásiť chybu alebo zmenu“: počet vlastných hlásení, ktorých zmenu (`updated_at`) používateľ
-  ešte nevidel. Po otvorení záložky „Moje hlásenia“ zmizne;
-- **záložka „Moje hlásenia“ v okne**: názov, stav a dátum; po rozbalení história stavov s dátumami, odpovede a dôvod
+- **červené číslo na tlačidle**: počet vlastných hlásení, ktorých zmenu (`updated_at`) používateľ
+  ešte nevidel. Po otvorení záložky „Hlásenia“ zmizne;
+- **záložka „Hlásenia“ v okne**: názov, stav a dátum; po rozbalení história stavov s dátumami, odpovede a dôvod
   zamietnutia; hlásenia s novou zmenou majú červenú bodku (kým používateľ zoznam nezavrie);
-- **stránka `GET /mixality-reporter/moje`** (route `mixality-reporter.index`) s tým istým zoznamom, odkaz naň je v záložke.
+- **stránka `GET /mixality-reporter/moje`** (route `mixality-reporter.index`) otvorí to isté okno rovno na zozname (napr. pre odkaz v menu webu).
 
 Údaje idú z `GET /api/v1/site/requests` (nové polia `ref`, `updated_at`, `history`, `replies`, `rejection_reason`, opis
 v [docs/api-site.md](docs/api-site.md)). Staršia appka ich neposiela: zoznam sa ukáže ako predtým, bez histórie a bez čísla.
@@ -200,9 +212,15 @@ Rozsah určuje vždy server webu (brána), nikdy prehliadač. Detail požiadavky
 ## 9. Odkaz na požiadavku a chyby webu (od 0.4)
 
 - `https://web/…#mixality-request=<číslo>` otvorí okno reportera priamo na požiadavke (takéto odkazy posiela appka v e-mailoch).
+- `https://web/…#mixality-reporter` otvorí okno na úvode.
 - Chyby webu (výnimky, ktoré web hlási, s chybou 500) idú do appky automaticky: trieda, skrátená správa (dlhé čísla
   skryté), súbor:riadok, adresa bez parametrov, počet. Rovnaká chyba najviac raz za 10 min, až po odoslaní odpovede
   používateľovi. Vypnutie: `MIXALITY_REPORTER_ERRORS=false`.
+
+## Aktualizácia na 0.6
+
+`composer require mixality/reporter:^0.6`, potom `php artisan view:clear` a `php artisan route:clear` (alebo znova `route:cache`).
+Ak máte publikované views, zmažte ich. Vo vlastných testoch hľadajte `data-mxr-root` namiesto `mxr-open`.
 
 ## Aktualizácia z 0.3
 

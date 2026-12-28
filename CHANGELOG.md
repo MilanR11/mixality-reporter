@@ -1,5 +1,16 @@
 # Zmeny
 
+## 0.6.0
+
+Vyžaduje appku s API reportera 0.6 (okno). So staršou appkou ostanú hlásenia, formulár a e-mail.
+
+- Nové okno so záložkami Domov, Hlásenia, Novinky, Kontakt; svetlý aj tmavý režim, samostatné rozloženie pre mobil a počítač. Tlačidlo je hlava Mixa a okno otvorí hneď prvý klik.
+- Chat s Mixom: odpovie, pripraví hlásenie na odoslanie alebo otázku pošle Milanovi. Tlačidlo „Pomôcť s textom“ vo formulári. Zapína ho appka pri projekte, predvolene je vypnutý.
+- Názov hlásenia sa nevypĺňa, súrne hlásenie, „Máme to, ďakujeme“, poradie želaní, „Funguje to?“, prosba o zavolanie, zmluva a dohoda, oznam o údržbe a stav webu.
+- Na počítači sa kreslí do snímky priamo vo formulári.
+- `#mixality-reporter` otvorí okno na úvode.
+- Zmazané pohľady `partials/logo` a `partials/reports-assets`.
+
 ## 0.5.0
 
 - Do snímky obrazovky (aj do obrázka z galérie) sa dá priamo kresliť a písať: pero, šípka, krúžok, obdĺžnik, text, štyri farby, „Späť“. Editor sa po odfotení otvorí sám cez celú obrazovku; vrátiť sa doň dá tlačidlom „Kresliť a písať“ alebo ťuknutím na náhľad.

@@ -243,6 +243,12 @@ class MyReports
             'reporter_name' => $row['reporter_name'] ?? null,
             'needs_action' => ($row['needs_action'] ?? false) === true,
             'archived' => ($row['archived'] ?? false) === true,
+            'updated_day' => When::day($row['updated_at'] ?? null),
+            'number' => $row['number'] ?? null,
+            'kind' => $row['kind'] ?? null,
+            'urgent' => ($row['urgent'] ?? false) === true,
+            'rank' => $row['rank'] ?? null,
+            'ask_works' => ($row['ask_works'] ?? false) === true,
         ];
     }
 

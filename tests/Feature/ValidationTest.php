@@ -30,12 +30,15 @@ class ValidationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_missing_title_and_text(): void
+    public function test_missing_text_and_title_from_the_first_sentence(): void
     {
         $response = $this->send(['title' => '  ', 'text' => '']);
 
-        $response->assertStatus(422)->assertJsonStructure(['errors' => ['title', 'text']]);
+        $response->assertStatus(422)->assertJsonStructure(['errors' => ['text']]);
         Http::assertNothingSent();
+
+        $this->assertSame('Nejde mi uložiť faktúru', \Mixality\Reporter\Support\Title::from("Nejde mi uložiť faktúru. Klikám a nič.\nDruhý riadok"));
+        $this->assertLessThanOrEqual(91, mb_strlen(\Mixality\Reporter\Support\Title::from(str_repeat('veľmi dlhá veta ', 30))));
     }
 
     public function test_bad_kind(): void

@@ -295,6 +295,28 @@ počíta: zoznam sa ukáže bez histórie a bez čísla noviniek.
 webu. Server webu odpoveď ukladá pre používateľa do cache na 15 minút (nové hlásenie cache zneplatní). Po chybe alebo
 429 appku najbližších 15 minút nevolá a ukazuje poslednú známu kópiu. Pri 5xx a sieťovej chybe sa GET raz zopakuje.
 
+## Okno reportera 0.6 (od 2026-12-28)
+
+Appka adresy iba **pridáva**. Staršia appka na ne vráti 404 a balíček ukáže okno bez nových častí. Podpis ako všade.
+`GET` má `?email=…&scope=own|all`, `POST` je formulár s `payload` (JSON) a vždy obsahuje `actor: {name, email}` a `scope`;
+obe dopĺňa server webu.
+
+- `GET /api/v1/site/home` → `site` (`{ok, text}` alebo `null`, keď sa web nekontroluje), `maintenance` (`{text, from, to}`
+  od dňa vopred do konca, inak `null`), `features` (`chat`, `news`, `contact`, `offers`), `chat` (`{on, left}` alebo `null`;
+  `on: false` = otázky idú rovno Milanovi), `questions` (`[{id, question}]`), `news` (`[{id, title, text, at, image}]`),
+  `contact` (`{phone, hours, email, agreement}`; dátum schválenia dohody iba pri `scope=all`).
+- `GET /news/{id}/image` obrázok zverejnenej novinky. `GET /agreement` (iba `scope=all`, inak 404) →
+  `{number, approved_at, documents: [{title, text}]}`.
+- `GET /chat` → `{messages, left}`; správa má `id`, `from` (`me|mixo|milan`), `text`, `at` a podľa druhu `waiting`, `rate`,
+  `helpful`, `hand` (id otázky, ktorú možno poslať Milanovi), `draft` (`{kind, title, text}`), `ref`.
+- `POST /chat` `{type, data}`: `ask` (`uid` proti dvojitému odoslaniu, `text` do 1000 znakov alebo `answer_id`, `page_url`,
+  `page_title`), `hand` (`id`), `rate` (`id`, `helpful`). Vypnutý chat → 409 `chat_off`; cudzia správa → 404. Odpoveď = `GET /chat`.
+- `POST /callback` `{data: {phone, note?, page_url?}}` → 201 `{ok, ref}`.
+- `POST /order` `{refs: […]}` (1 až 50, prvé je najdôležitejšie) → `{ok: true}`; cudzie `ref` sa ticho vynechajú.
+- Hlásenie smie mať `urgent: true`. Položka hlásenia navyše: `number`, `kind`, `urgent`, `rank`, `ask_works`.
+- Akcia `works` (`data.option` = `yes|no`, `data.text?`): „Nie“ založí nové hlásenie, jeho `ref` je v `again`.
+- Cenu (`approve_offer`, `reject_offer`) smie rozhodnúť určený človek z nastavenia projektu, bez neho `scope=all`.
+
 ## Chyby
 
 | Kód | Kedy | Telo |

@@ -7,6 +7,14 @@ namespace Mixality\Reporter\Support;
  */
 final class Text
 {
+    /** @return array<string, mixed> all texts of the package (for the browser) */
+    public static function all(): array
+    {
+        $all = trans('mixality-reporter::messages', [], (string) config('mixality-reporter.locale', 'sk'));
+
+        return is_array($all) ? $all : [];
+    }
+
     public static function get(string $key, array $replace = []): string
     {
         $locale = (string) config('mixality-reporter.locale', 'sk');

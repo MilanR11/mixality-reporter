@@ -2,9 +2,7 @@
 
 return [
     // Button and form
-    'button' => 'Nahlásiť chybu alebo zmenu',
-    'dialog_title' => 'Nahlásiť chybu alebo zmenu',
-    'dialog_intro' => 'Hlásenie dostane Mixality spolu s odkazom na túto stránku a vaším menom a e-mailom. Pošle sa s ním aj pár technických údajov (prehliadač, veľkosť okna, verzie systému a posledné chyby), nie však obsah formulárov ani cookies.',
+    'button' => 'Pomoc a hlásenia',
     'kind' => 'Druh',
     'kinds' => [
         'bug' => 'Chyba',
@@ -40,9 +38,54 @@ return [
     'send' => 'Odoslať',
     'sending' => 'Odosielam…',
     'close' => 'Zavrieť',
-    'tab_report' => 'Nahlásiť',
-    'tab_mine' => 'Moje hlásenia',
     'news_badge' => 'Zmeny v hláseniach: :count',
+
+    // Window (package 0.6)
+    'window' => [
+        'hello' => 'Dobrý deň, :name', 'hello_plain' => 'Dobrý deň', 'today' => 'Dnes', 'yesterday' => 'Včera', 'back' => 'Späť',
+        'home' => 'Domov', 'reports' => 'Hlásenia', 'news' => 'Novinky', 'contact' => 'Kontakt',
+        'unavailable' => 'Teraz sa to nepodarilo načítať. Skúste to o chvíľu alebo zavolajte.',
+        'offline' => 'Spojenie s Mixality teraz nejde. Hlásenie skúste poslať o chvíľu, v súrnej veci zavolajte.',
+        'maintenance' => 'Údržba webu', 'maintenance_time' => 'Od :from do :to', 'maintenance_until' => 'Do :to',
+    ],
+    'home' => [
+        'ask' => 'Opýtajte sa Mixa', 'ask_placeholder' => 'Ako sa to robí?', 'bug' => 'Niečo nefunguje', 'bug_hint' => 'Odfotíte a nakreslíte kde',
+        'change' => 'Chcem niečo nové', 'change_hint' => 'Vlastnými slovami', 'question' => 'Mám otázku', 'question_hint' => 'Odpovie vám Milan',
+        'latest' => 'Naposledy pribudlo', 'more_waiting' => 'Ďalšie čakajúce: :count',
+    ],
+    'form' => [
+        'bug' => 'Niečo nefunguje', 'change' => 'Chcem niečo nové', 'question' => 'Mám otázku',
+        'bug_text' => 'Čo sa deje?', 'change_text' => 'Čo by ste chceli?', 'question_text' => 'Na čo sa chcete opýtať?',
+        'bug_example' => 'Napríklad: kliknem na Uložiť a nič sa nestane.', 'change_example' => 'Napríklad: chcem, aby zákazníkom prišla pripomienka.', 'question_example' => 'Napíšte svoju otázku.',
+        'where' => 'Kde to je', 'dictate' => 'Môžete aj diktovať mikrofónom na klávesnici.', 'draw' => 'Kresliť', 'again' => 'Odfotiť znova',
+        'shot' => 'Odfotiť stránku', 'shot_hint' => 'Vyberte v okne prehliadača túto kartu. Do fotky potom môžete kresliť.', 'picture' => 'Obrázok z počítača', 'gallery' => 'Snímka z galérie',
+        'files' => 'Prílohy, :count z :max', 'add_file' => 'Pridať súbor alebo video', 'remove' => 'Odobrať :name',
+        'urgent' => 'Nedá sa kvôli tomu pracovať', 'urgent_hint' => 'Milan to dostane ako súrne',
+        'note' => 'Pošle sa aj vaše meno a e-mail, adresa stránky a technické údaje na nájdenie chyby (prehliadač, verzie systému, posledné chyby). Vyplnené formuláre nie.',
+        'help' => 'Pomôcť s textom', 'help_hint' => 'Mixo z vašich slov pripraví hlásenie. Odošlete ho až vy.', 'help_ask' => 'Pomôžte mi napísať hlásenie: :text',
+    ],
+    'sent' => [
+        'title' => 'Máme to, ďakujeme', 'text' => 'Milan dostal vašu správu.', 'urgent' => 'Milan dostal správu ako súrnu.', 'later' => 'Keď sa niečo pohne, uvidíte to tu.',
+        'at' => 'Prijaté, dnes :time', 'reports' => 'Pozrieť hlásenia', 'callback' => 'Milan vie, že má zavolať', 'callback_text' => 'Ozve sa na :phone, keď bude môcť.',
+    ],
+    'list' => [
+        'counts' => 'Otvorené: :open, hotové: :done', 'mine' => 'Moje', 'all' => 'Všetky z webu', 'by' => 'Poslal(a) :name', 'archive' => 'Staršie hotové',
+        'order' => 'Zoradiť podľa dôležitosti', 'order_hint' => 'Najdôležitejšie dajte hore. Milan to uvidí pri plánovaní.', 'up' => 'Vyššie: :title', 'down' => 'Nižšie: :title', 'order_save' => 'Uložiť poradie',
+        'pick' => 'Vyberte hlásenie zo zoznamu.', 'urgent' => 'Súrne', 'number' => 'č. :n', 'works' => 'Funguje to?', 'yes' => 'Áno', 'no' => 'Nie', 'works_no' => 'Čo ešte nefunguje?', 'works_send' => 'Poslať', 'works_done' => 'Ďakujeme, dali sme to vedieť Milanovi.',
+    ],
+    'offer' => ['get' => 'Čo dostanete', 'approve' => 'Schváliť :price €', 'no' => 'Nechcem to', 'ask' => 'Mám otázku', 'why' => 'Prečo? Nemusíte písať.', 'confirm_no' => 'Odmietnuť ponuku', 'keep' => 'Naspäť'],
+    'chat' => [
+        'name' => 'Mixo', 'who' => 'Asistent, nie človek', 'placeholder' => 'Napísať Mixovi', 'send' => 'Odoslať', 'attach' => 'Poslať hlásenie s fotkou', 'empty' => 'Napíšte prosím otázku.',
+        'intro' => 'Dobrý deň, som Mixo. Poradím, ako sa čo na webe robí, a poviem vám stav hlásení. Čo neviem, pošlem Milanovi.', 'help_intro' => 'Opíšte vlastnými slovami, čo nefunguje alebo čo by ste chceli. Pripravím z toho hlásenie a odošlete ho vy.',
+        'resting' => 'Mixo teraz odpočíva. Vaša otázka pôjde rovno Milanovi.', 'thinking' => 'Mixo premýšľa…', 'helped' => 'Pomohlo', 'not_helped' => 'Nepomohlo', 'thanks' => 'Ďakujeme.', 'hand' => 'Poslať Milanovi', 'milan' => 'Milan',
+        'edit' => 'Upraviť', 'sent' => 'Odoslané', 'often' => 'Často sa pýtate', 'human' => 'Radšej človek?', 'human_text' => 'Milan sa vám ozve, keď bude môcť.', 'left' => 'Dnes ešte :count správ', 'limit' => 'Na dnes je otázok dosť. Zajtra môžete pokračovať, alebo napíšte Milanovi hlásenie.', 'off' => 'Mixo je teraz vypnutý. Napíšte prosím Milanovi hlásenie.',
+    ],
+    'news' => ['title' => 'Čo je nové', 'sub' => 'Aj s tým, ako sa to používa', 'empty' => 'Zatiaľ tu nič nie je. Keď na webe niečo pribudne, nájdete to tu.'],
+    'contact' => [
+        'title' => 'Milan, Mixality', 'down' => 'Web vôbec nejde?', 'down_text' => 'Zavolajte hneď, nečakajte na odpoveď.', 'call' => 'Zavolať', 'callback' => 'Zavolajte mi', 'callback_hint' => 'Milan sa ozve, keď bude môcť',
+        'mail' => 'Napísať e-mail', 'mixo' => 'Opýtať sa Mixa', 'mixo_hint' => 'Väčšinou odpovie hneď', 'agreement' => 'Zmluva a dohoda', 'agreed' => 'Schválená :date', 'phone' => 'Vaše telefónne číslo', 'note' => 'Čoho sa to týka? Nemusíte písať.', 'send' => 'Poprosiť o zavolanie',
+        'phone_invalid' => 'Zadajte telefónne číslo, napríklad 0900 123 456.',
+    ],
 
     // Answers
     'success' => 'Ďakujeme, hlásenie bolo odoslané.',
@@ -75,9 +118,8 @@ return [
     // Validation
     'validation' => [
         'kind_invalid' => 'Vyberte druh hlásenia.',
-        'title_required' => 'Zadajte názov.',
         'title_max' => 'Názov môže mať najviac :max znakov.',
-        'text_required' => 'Zadajte popis.',
+        'text_required' => 'Napíšte, čo sa deje.',
         'text_max' => 'Popis môže mať najviac :max znakov.',
         'files_max' => 'Priložiť sa dá najviac :max súborov.',
         'file_invalid' => 'Príloha :name sa nenahrala (môže byť príliš veľká).',
@@ -100,11 +142,12 @@ return [
         'back' => '← Späť na zoznam',
         'from' => 'Poslal(a)',
         'mixality' => 'Mixality',
-        'needs_action' => 'Čaká na vašu odpoveď',
+        'needs_action' => 'Čaká na vás',
+        'pick' => 'Vyberte odpoveď alebo napíšte vlastnú.',
         'reply_placeholder' => 'Napíšte správu…',
         'reply_send' => 'Odoslať správu',
         'answer_send' => 'Odoslať odpoveď',
-        'other' => 'Iné',
+        'other' => 'Inak, napíšem',
         'other_placeholder' => 'Napíšte, ako to myslíte…',
         'answered_by' => 'Odpovedal(a)',
         'approve' => 'Schváliť',

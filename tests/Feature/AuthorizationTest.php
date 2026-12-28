@@ -78,10 +78,9 @@ class AuthorizationTest extends TestCase
         $this->app->make(\Illuminate\Contracts\Auth\Access\Gate::class)->define('mixality-report', fn () => true);
         $html = Blade::render($tag);
         $this->assertStringContainsString('data-mxr-root', $html);
-        $this->assertStringContainsString('name="files[]"', $html);
-        $this->assertStringContainsString('name="kind"', $html);
-        $this->assertStringContainsString('Nahlásiť chybu alebo zmenu', $html);
-        $this->assertStringContainsString('name="_token"', $html);
+        $this->assertStringContainsString("'files[]'", $html);
+        $this->assertStringContainsString('Niečo nefunguje', $html);
+        $this->assertStringContainsString('data-csrf="', $html);
         $this->assertStringNotContainsString(self::SECRET, $html);
         $this->assertStringNotContainsString(self::KEY, $html);
     }

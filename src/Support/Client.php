@@ -14,7 +14,9 @@ use Throwable;
  */
 class Client
 {
-    private const ENDPOINT = '/api/v1/site/requests';
+    private const SITE = '/api/v1/site';
+
+    private const ENDPOINT = self::SITE.'/requests';
 
     public const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -43,6 +45,9 @@ class Client
         $payload = ['kind' => $data['kind'], 'title' => $data['title'], 'text' => $data['text']];
         if (! empty($data['page_url'])) {
             $payload['page_url'] = $data['page_url'];
+        }
+        if (! empty($data['urgent'])) {
+            $payload['urgent'] = true;
         }
         $payload['reporter'] = ['name' => $data['name'], 'email' => $data['email']];
         $payload['files'] = array_map(
@@ -160,12 +165,20 @@ class Client
      */
     public function image(string $ref, string $id, string $email, string $scope): ?array
     {
+        return $this->picture('/requests/'.$ref.'/images/'.rawurlencode($id), $email, $scope);
+    }
+
+    /**
+     * @return array{body: string, type: string}|null
+     */
+    public function picture(string $path, string $email, string $scope): ?array
+    {
         if (! $this->configured()) {
             return null;
         }
 
         try {
-            $url = $this->url(self::ENDPOINT.'/'.$ref.'/images/'.rawurlencode($id).'?'.http_build_query(self::viewer($email, $scope)));
+            $url = $this->url(self::SITE.$path.'?'.http_build_query(self::viewer($email, $scope)));
             $response = $this->signedRequest('GET', $url, '')->get($url);
         } catch (Throwable) {
             return null;
@@ -178,6 +191,38 @@ class Client
         $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($body);
 
         return in_array($type, self::IMAGE_TYPES, true) ? ['body' => $body, 'type' => $type] : null;
+    }
+
+    /** Part of the window (home, chat, agreement): signed GET, one try. */
+    public function read(string $path, string $email, string $scope): ApiResult
+    {
+        return $this->window('GET', $path.'?'.http_build_query(self::viewer($email, $scope)), '');
+    }
+
+    /** @param  array<string, mixed>  $payload  with actor and scope from the server */
+    public function write(string $path, array $payload): ApiResult
+    {
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $body === false ? new ApiResult(false, errorCode: 'encoding') : $this->window('POST', $path, $body);
+    }
+
+    private function window(string $method, string $path, string $body): ApiResult
+    {
+        if (! $this->configured()) {
+            return new ApiResult(false, notConfigured: true);
+        }
+
+        try {
+            $url = $this->url(self::SITE.$path);
+            $request = $this->signedRequest($method, $url, $body);
+            $response = $method === 'GET' ? $request->get($url) : $request->post($url, ['payload' => $body]);
+            $json = $response->json();
+
+            return new ApiResult($response->successful() && is_array($json), $response->status(), data: is_array($json) ? $json : []);
+        } catch (Throwable $e) {
+            return $this->failure($e);
+        }
     }
 
     /**
@@ -342,6 +387,12 @@ class Client
             'reporter_name' => $this->scalar($row['reporter_name'] ?? null, 255),
             'needs_action' => ($row['needs_action'] ?? false) === true,
             'archived' => ($row['archived'] ?? false) === true,
+            // package 0.6
+            'number' => is_int($row['number'] ?? null) ? $row['number'] : null,
+            'kind' => $this->scalar($row['kind'] ?? null, 20),
+            'urgent' => ($row['urgent'] ?? false) === true,
+            'rank' => is_int($row['rank'] ?? null) ? $row['rank'] : null,
+            'ask_works' => ($row['ask_works'] ?? false) === true,
             'cards_count' => is_int($row['cards_count'] ?? null) ? max(0, $row['cards_count']) : null,
         ];
     }
@@ -391,7 +442,7 @@ class Client
         if (($card['section'] ?? null) === 'original') {
             $out['section'] = 'original';
         }
-        if (in_array($out['type'], ['message', 'question'], true)) {
+        if (in_array($out['type'], ['message', 'question', 'offer'], true)) {
             $out['images'] = [];
             foreach (array_slice(array_values((array) ($card['images'] ?? [])), 0, 10) as $image) {
                 $id = is_array($image) ? $this->scalar($image['id'] ?? null, 40) : null;

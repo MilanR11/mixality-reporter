@@ -1,4 +1,4 @@
-// Vyskúša editor snímky v skutočnom prehliadači (Chromium aj Firefox), počítač aj dotykový telefón.
+// Vyskúša editor snímky v skutočnom prehliadači (Chromium aj Firefox), menšie okno aj dotykový telefón (kreslenie priamo vo formulári na počítači skúša skuska-okna.mjs).
 // 1. stránka: MXR_DUMP=/cesta/page.html vendor/bin/phpunit --filter=dump_page
 // 2. PLAYWRIGHT=/cesta/node_modules/playwright/index.mjs node scripts/skuska-editora.mjs page.html [priečinok na obrázky]
 import fs from 'node:fs';
@@ -37,7 +37,7 @@ async function prepare(browser, options) {
     page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); } });
     await page.route('**/*', async route => {
         const request = route.request();
-        if (request.method() === 'POST') {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/mixality-reporter') {
             sent.push(request.postDataBuffer());
             return route.fulfill({ json: { ok: true, message: 'OK' } });
         }
@@ -46,8 +46,8 @@ async function prepare(browser, options) {
     });
     await page.addInitScript(fakeScreen);
     await page.goto('http://localhost/');
-    await page.click('[data-mxr-open]'); // the first click only unfolds the label
     await page.click('[data-mxr-open]');
+    await page.locator('.mxr-win').getByRole('button', { name: 'Niečo nefunguje' }).click();
     return { context, page, errors, sent };
 }
 
@@ -74,7 +74,7 @@ const red = page => page.evaluate(() => {
 });
 
 async function desktop(name, browser) {
-    const { context, page, errors, sent } = await prepare(browser, { viewport: { width: 1280, height: 800 } });
+    const { context, page, errors, sent } = await prepare(browser, { viewport: { width: 860, height: 800 } });
     await page.click('[data-mxr-shot]');
     await page.waitForSelector('.mxr-ed[open]');
     assert.equal(await red(page), 0);
@@ -113,7 +113,7 @@ async function desktop(name, browser) {
     await page.screenshot({ path: `${out}/${name}-editor.png` });
     await page.click('[data-mxr-done]');
     await page.waitForFunction(() => !document.querySelector('.mxr-ed'));
-    assert.equal(await page.locator('.mxr-dialog[open]').count(), 1, 'report dialog stays open');
+    assert.equal(await page.locator('.mxr-win[open]').count(), 1, 'report dialog stays open');
 
     // reopen: the marks are there; "Cancel" without a change asks nothing, with a change asks
     await page.click('[data-mxr-edit]');
@@ -132,10 +132,9 @@ async function desktop(name, browser) {
     assert.equal(await red(page), reopened, 'cancel brings the marks back');
     await page.click('[data-mxr-cancel]');
 
-    await page.fill('[name=title]', 'Skúška');
-    await page.fill('[name=text]', 'Popis');
+    await page.fill('[data-mxr-text]', 'Popis');
     await page.click('[data-mxr-submit]');
-    await page.waitForFunction(() => document.querySelector('[data-mxr-shot-preview]').hidden);
+    await page.waitForSelector('h3:has-text("Máme to, ďakujeme")');
     assert.equal(sent.length, 1);
     const body = sent[0];
     if (body) { // Firefox does not hand over a body with a file
@@ -198,7 +197,7 @@ async function phone(browser) {
     await context.close();
 }
 
-for (const name of ['chromium', 'firefox']) {
+for (const name of (process.env.BROWSERS || 'chromium,firefox').split(',')) {
     const browser = await pw[name].launch();
     await desktop(name, browser);
     if (name === 'chromium') { await phone(browser); }

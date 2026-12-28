@@ -320,18 +320,14 @@ class MyReportsTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_button_is_collapsed_with_accessible_name_and_badge_hidden_from_readers(): void
+    public function test_button_has_accessible_name_and_badge_hidden_from_readers(): void
     {
         $this->allowReporting();
         $this->actingAs($this->reporterUser());
         $html = Blade::render('<x-mixality-reporter::button />');
-        $this->assertStringContainsString('aria-expanded="false"', $html);
-        $this->assertStringContainsString('aria-label="Nahlásiť chybu alebo zmenu"', $html);
-        $this->assertStringContainsString('class="mxr-label-txt"', $html);
-        $this->assertStringContainsString('prefers-reduced-motion', $html);
+        $this->assertStringContainsString('aria-label="Pomoc a hlásenia"', $html);
         $this->assertStringContainsString("opener.setAttribute('aria-label', label)", $html);
-        $this->assertStringContainsString("e.key === 'Escape'", $html);
-        $this->assertStringContainsString('}, 5000);', $html);
+        $this->assertStringContainsString('prefers-reduced-motion', $html);
         $this->assertMatchesRegularExpression('/data-mxr-badge aria-hidden="true" hidden/', $html);
     }
 
@@ -345,7 +341,6 @@ class MyReportsTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertStringContainsString('data-mxr-badge', $html);
-        $this->assertStringContainsString('data-mxr-tab="mine"', $html);
         $this->assertStringContainsString('data-reports-url="'.url(self::DATA).'"', $html);
         $this->assertStringContainsString('Moje hlásenia', $html);
         $this->assertStringNotContainsString(self::SECRET, $html);
@@ -366,7 +361,7 @@ class MyReportsTest extends TestCase
             $this->assertStringNotContainsString('insertAdjacentHTML', $html);
             $this->assertStringNotContainsString('document.write', $html);
         }
-        $this->assertStringContainsString('node.textContent = String(text)', $button);
+        $this->assertStringContainsString('document.createTextNode(String(child))', $button);
 
         // The list comes as JSON (never HTML) and with nosniff.
         $this->allowReporting();

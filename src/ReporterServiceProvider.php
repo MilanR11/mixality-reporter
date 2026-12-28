@@ -9,6 +9,7 @@ use Illuminate\Support\ServiceProvider;
 use Mixality\Reporter\Context\ContextBuilder;
 use Mixality\Reporter\Context\ErrorLog;
 use Mixality\Reporter\Http\Controllers\ReportController;
+use Mixality\Reporter\Http\Controllers\WindowController;
 use Mixality\Reporter\Support\Client;
 use Mixality\Reporter\Support\ErrorReporter;
 use Mixality\Reporter\Support\MyReports;
@@ -71,6 +72,17 @@ class ReporterServiceProvider extends ServiceProvider
             ->prefix((string) config('mixality-reporter.prefix', 'mixality-reporter'))
             ->group(function () {
                 Route::post('/', [ReportController::class, 'store'])->name('mixality-reporter.store');
+
+                Route::controller(WindowController::class)->group(function () {
+                    Route::get('/okno', 'home')->name('mixality-reporter.home');
+                    Route::get('/rozhovor', 'chat')->name('mixality-reporter.chat');
+                    Route::post('/rozhovor', 'say')->name('mixality-reporter.say');
+                    Route::post('/zavolat', 'callback')->name('mixality-reporter.callback');
+                    Route::post('/poradie', 'order')->name('mixality-reporter.order');
+                    Route::get('/zmluva', 'agreement')->name('mixality-reporter.agreement');
+                    Route::get('/novinka/{id}', 'newsImage')->where('id', '[0-9]{1,18}')->name('mixality-reporter.news-image');
+                    Route::get('/subor/{name}', 'file')->where('name', '[a-z0-9.-]{1,40}')->name('mixality-reporter.file');
+                });
 
                 if (config('mixality-reporter.my_reports')) {
                     Route::get('/moje', [ReportController::class, 'index'])->name('mixality-reporter.index');

@@ -13,6 +13,19 @@
 .mxr-ed-color[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #2563eb}
 .mxr-ed-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;margin:0 .5rem .5rem;overflow:hidden}
 .mxr-ed-canvas{display:block;max-width:100%;max-height:100%;background:#fff;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.mxr-ed-btn svg{display:block;width:22px;height:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mxr-ed{font:14px/1.3 system-ui,sans-serif}
+.mxr-ed .mxr-ed-btn{border-radius:13px}
+.mxr-ed .mxr-ed-btn[aria-pressed=true]:not(.mxr-ed-color){background:#2563ff;border-color:#2563ff;color:#fff}
+.mxr-ed .mxr-ed-btn.mxr-ed-done{border-color:#2563ff;background:#2563ff}
+.mxr-ed .mxr-ed-color{border-radius:50%;width:2.4rem;min-width:2.4rem;min-height:2.4rem;margin:.18rem}
+.mxr-ed-in .mxr-ed-bar{justify-content:flex-start;gap:8px;padding:0 0 11px}
+.mxr-win .mxr-ed-in .mxr-ed-btn{width:44px;height:44px;min-width:0;display:grid;place-items:center;border:1px solid var(--ln);border-radius:13px;background:var(--s);color:var(--k)}
+.mxr-win .mxr-ed-in .mxr-ed-btn[aria-pressed=true]{background:#2563ff;color:#fff;border-color:#2563ff}
+.mxr-win .mxr-ed-in .mxr-ed-color{width:28px;height:28px;min-height:0;border-radius:50%;border:0;margin:8px 5px}
+.mxr-win .mxr-ed-in .mxr-ed-color[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px #2563ff}
+.mxr-ed-in .mxr-ed-stage{margin:0;border-radius:16px;border:1px solid var(--ln);background:#fff}
+.mxr-ed-in .mxr-ed-canvas{max-height:470px}
 .mxr-ed-text{position:absolute;z-index:1;box-sizing:content-box;margin:0;padding:0;border:0;outline:2px dashed #2563eb;background:rgba(255,255,255,.85);overflow:hidden;resize:none;white-space:pre-wrap;overflow-wrap:anywhere;font-family:system-ui,sans-serif;font-weight:700;line-height:1.25}
 </style>
 <script>
@@ -22,6 +35,23 @@
     var TOOLS = ['pen', 'arrow', 'ellipse', 'rect', 'text'];
     var COLORS = { red: '#dc2626', yellow: '#facc15', blue: '#2563eb', black: '#111827' };
     var LINE = 1.25;
+
+    var PATHS = {
+        pen: 'M4 20l1-5L16 4l4 4L9 19z', arrow: 'M5 19L19 5M19 5h-9M19 5v9', ellipse: 'M12 19c5 0 9-3 9-7s-4-7-9-7-9 3-9 7 4 7 9 7z',
+        rect: 'M4 5h16v14H4z', text: 'M5 5h14M12 5v14', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'
+    };
+    function symbol(button, name, label) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        var path = document.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        path.setAttribute('d', PATHS[name]);
+        svg.appendChild(path);
+        button.appendChild(svg);
+        button.setAttribute('aria-label', label);
+        button.title = label;
+    }
 
     function font(size) { return '700 ' + size + 'px system-ui, sans-serif'; }
 
@@ -121,7 +151,8 @@
 
     /**
      * options: { root, image, shapes, msg, onDone(shapes) }. "Cancel" throws away what was drawn
-     * since opening. Returns a function which closes the editor.
+     * since opening. With { host, onChange(shapes) } it stands inside the form and has no buttons to confirm.
+     * Returns { close, finish }.
      */
     function open(options) {
         var msg = options.msg;
@@ -148,7 +179,9 @@
             return b;
         }
 
-        var dialog = el('dialog', 'mxr-ed');
+        // host = the editor stands inside the form (computer); without it, it covers the whole screen
+        var inline = !!options.host;
+        var dialog = el(inline ? 'div' : 'dialog', inline ? 'mxr-ed-in' : 'mxr-ed');
         dialog.setAttribute('aria-label', msg.editor_title);
         var bar = el('div', 'mxr-ed-bar');
         var tools = el('div', 'mxr-ed-group');
@@ -161,11 +194,12 @@
         canvas.height = size.height;
 
         TOOLS.forEach(function (name) {
-            var b = button('', msg['tool_' + name], function () {
+            var b = button('', '', function () {
                 commitText();
                 tool = name;
                 press(tools, b);
             });
+            symbol(b, name, msg['tool_' + name]);
             b.setAttribute('data-mxr-tool', name);
             tools.appendChild(b);
         });
@@ -178,21 +212,24 @@
                     typing.area.style.color = color;
                 }
             });
-            b.style.background = COLORS[name];
+            b.style.setProperty('background', COLORS[name], 'important');
             b.setAttribute('aria-label', msg['color_' + name]);
             b.title = msg['color_' + name];
             b.setAttribute('data-mxr-color', name);
             colors.appendChild(b);
         });
-        var undoBtn = button('', msg.undo, undo);
+        var undoBtn = button('', '', undo);
+        symbol(undoBtn, 'undo', msg.undo);
         undoBtn.setAttribute('data-mxr-undo', '');
         var cancelBtn = button('', msg.cancel, cancel);
         cancelBtn.setAttribute('data-mxr-cancel', '');
         var doneBtn = button('mxr-ed-done', msg.done, done);
         doneBtn.setAttribute('data-mxr-done', '');
         actions.appendChild(undoBtn);
-        actions.appendChild(cancelBtn);
-        actions.appendChild(doneBtn);
+        if (!inline) {
+            actions.appendChild(cancelBtn);
+            actions.appendChild(doneBtn);
+        }
 
         bar.appendChild(tools);
         bar.appendChild(colors);
@@ -201,7 +238,7 @@
         dialog.appendChild(bar);
         dialog.appendChild(stage);
         // next to the report dialog, not inside it: a click inside must not count as "outside" of that one
-        options.root.appendChild(dialog);
+        (options.host || options.root).appendChild(dialog);
 
         function press(group, active) {
             Array.prototype.forEach.call(group.children, function (b) {
@@ -213,6 +250,7 @@
             paint(canvas, options.image, drawing ? shapes.concat([drawing]) : shapes);
             undoBtn.disabled = shapes.length === 0;
         }
+        function changed() { if (options.onChange) { options.onChange(shapes.slice()); } }
 
         // canvas pixels per one screen pixel
         function ratio() {
@@ -244,6 +282,7 @@
                 var p = shape.points[0];
                 p.y = Math.max(0, Math.min(p.y, canvas.height - lines.length * shape.size * LINE));
                 shapes.push(shape);
+                changed();
             }
             redraw();
         }
@@ -336,6 +375,7 @@
             // a tap with the pen is a dot, a tap with the other tools is nothing
             if (shape.tool === 'pen' || Math.hypot(b.x - a.x, b.y - a.y) >= shape.width * 2) {
                 shapes.push(shape);
+                changed();
             }
             redraw();
         });
@@ -352,11 +392,12 @@
                 return;
             }
             shapes.pop();
+            changed();
             redraw();
         }
         function close() {
             dropText();
-            if (dialog.open) { dialog.close(); }
+            if (!inline && dialog.open) { dialog.close(); }
             dialog.remove();
         }
         function done() {
@@ -365,18 +406,18 @@
             options.onDone(shapes);
         }
         function cancel() {
-            var changed = typing && typing.area.value.trim() !== ''
+            var dirty = typing && typing.area.value.trim() !== ''
                 || shapes.length !== options.shapes.length
                 || shapes.some(function (s, i) { return s !== options.shapes[i]; });
-            if (changed && !window.confirm(msg.discard)) { return; }
+            if (dirty && !window.confirm(msg.discard)) { return; }
             close();
         }
 
         dialog.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && (typing || !inline)) {
                 e.preventDefault();
                 e.stopPropagation();
-                if (typing) { dropText(); } else { cancel(); }
+                if (typing) { dropText(); } else if (!inline) { cancel(); }
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
                 e.preventDefault();
                 undo();
@@ -390,10 +431,11 @@
 
         press(tools, tools.children[0]);
         press(colors, colors.children[0]);
-        dialog.showModal();
+        if (!inline) { dialog.showModal(); }
         redraw();
 
-        return close;
+        // finish = keep the text which is just being written
+        return { close: close, finish: commitText };
     }
 
     window.mxrEditor = { open: open, render: render };

@@ -64,7 +64,7 @@ class ContextTest extends TestCase
     {
         $html = $this->actingAs($user)->get($uri)->assertOk()->getContent();
 
-        return preg_match('/name="page_ctx" value="([^"]+)"/', $html, $m) ? html_entity_decode($m[1]) : null;
+        return preg_match('/data-page-ctx="([^"]+)"/', $html, $m) ? html_entity_decode($m[1]) : null;
     }
 
     /** @return array<string, mixed>|null */
@@ -166,7 +166,7 @@ class ContextTest extends TestCase
         $this->actingAs($user);
         $html = \Illuminate\Support\Facades\Blade::render('<x-mixality-reporter::button />');
         $this->assertStringContainsString('data-mxr-root', $html);
-        $this->assertStringNotContainsString('name="page_ctx"', $html);
+        $this->assertStringNotContainsString('data-page-ctx', $html);
 
         Http::fake(['*' => Http::response([], 201)]);
         $this->submit($user)->assertCreated();

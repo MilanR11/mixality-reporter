@@ -22,6 +22,8 @@ final class ApiResult
         public readonly bool $duplicate = false,
         /** Detail one request with cards (detail and actions, package 0.4). */
         public readonly ?array $request = null,
+        /** Raw JSON of the window calls (package 0.6); always goes through WindowData. */
+        public readonly array $data = [],
     ) {
     }
 }

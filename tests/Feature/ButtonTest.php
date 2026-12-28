@@ -16,23 +16,22 @@ class ButtonTest extends TestCase
         return Blade::render('<x-mixality-reporter::button />');
     }
 
-    public function test_button_contains_mixality_logo_and_label(): void
+    public function test_button_is_the_head_of_mixo_and_opens_at_the_first_click(): void
     {
         $html = $this->html();
 
-        $this->assertStringContainsString('class="mxr-logo"', $html);
-        $this->assertMatchesRegularExpression('/<button[^>]*class="mxr-open"[^>]*aria-label="[^"]+"/', $html);
-        $this->assertStringNotContainsString('M12 7v4M12 14h.01', $html); // stará bublina s výkričníkom
-    }
-
-    public function test_logo_gradient_ids_are_prefixed(): void
-    {
-        $html = $this->html();
-
-        $this->assertStringContainsString('id="mxr-visorGrad"', $html);
-        $this->assertStringContainsString('url(#mxr-visorGrad)', $html);
-        $this->assertDoesNotMatchRegularExpression('/id="visorGrad"/', $html);
-        $this->assertStringNotContainsString('<title>', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*class="mxr-fab"[^>]*aria-label="[^"]+"/', $html);
+        $this->assertStringContainsString('/mixality-reporter/subor/hlava.webp', $html);
+        $this->assertStringContainsString('on(opener, function () { open(viewHome); });', $html);
+        // styles never touch the page of the customer: every rule belongs to the window or to the button
+        preg_match('/<style>(.*?)<\/style>/s', $html, $m);
+        $css = preg_replace(['/@font-face\{[^}]*\}/', '/@media[^{]*\{/'], '', $m[1]);
+        preg_match_all('/(?:^|[}\n])([^{}@\n]+)\{/', $css, $rules);
+        foreach ($rules[1] as $rule) {
+            foreach (explode(',', $rule) as $selector) {
+                $this->assertMatchesRegularExpression('/^\s*\.mxr-(win|fab|badge)/', $selector);
+            }
+        }
     }
 
     private function htmlWithReports(): string
@@ -59,7 +58,7 @@ class ButtonTest extends TestCase
     {
         $lang = file_get_contents(__DIR__.'/../../lang/sk/messages.php');
 
-        foreach (['Testuje sa', 'Pracuje sa', 'Čaká na vás'] as $step) {
+        foreach (['Testuje sa', 'Pracuje sa'] as $step) {
             $this->assertStringNotContainsString($step, $lang);
         }
     }
@@ -73,20 +72,10 @@ class ButtonTest extends TestCase
         $this->assertSame(1, substr_count($html, "window.addEventListener('error'"));
     }
 
-    public function test_reports_assets_render_cards_as_text_only(): void
-    {
-        $html = $this->htmlWithReports();
-
-        $this->assertStringContainsString('renderTimeline', $html);
-        $this->assertStringContainsString('renderCards', $html);
-        $this->assertStringNotContainsString('innerHTML', $html);
-    }
-
     public function test_dialog_closes_on_click_outside(): void
     {
         $html = $this->html();
 
-        $this->assertStringContainsString('data-mxr-backdrop-close', $html);
         $this->assertStringContainsString('getBoundingClientRect', $html);
     }
 
@@ -94,30 +83,8 @@ class ButtonTest extends TestCase
     {
         $html = $this->htmlWithReports();
 
-        $this->assertStringContainsString('mxr-zoom', $html);
+        $this->assertStringContainsString('.mxr-zoom', $html);
         $this->assertStringContainsString('function zoom(', $html);
-    }
-
-    public function test_hover_text_is_readable(): void
-    {
-        $this->assertStringContainsString('.mxr-open:hover{background:#111827;color:#fff', $this->html());
-    }
-
-    public function test_renderer_has_original_section_and_archive(): void
-    {
-        $html = $this->htmlWithReports();
-
-        $this->assertStringContainsString("section === 'original'", $html);
-        $this->assertStringContainsString('r.archived', $html);
-        $this->assertStringContainsString('mxr-archive', $html);
-    }
-
-    public function test_ios_can_pick_screenshot_from_gallery(): void
-    {
-        $html = $this->htmlWithReports();
-
-        $this->assertStringContainsString('data-mxr-pick-input', $html);
-        $this->assertStringContainsString('Priložiť snímku z galérie', $html);
     }
 
     public function test_screenshot_can_be_drawn_on_and_written_into(): void
@@ -125,7 +92,7 @@ class ButtonTest extends TestCase
         $html = $this->html();
 
         $this->assertStringContainsString('window.mxrEditor', $html);
-        foreach (['Kresliť a písať', 'Pero', 'Šípka', 'Krúžok', 'Obdĺžnik', 'Text', 'Späť', 'Hotovo'] as $label) {
+        foreach (['Kresliť', 'Pero', 'Šípka', 'Krúžok', 'Obdĺžnik', 'Text', 'Späť', 'Hotovo'] as $label) {
             $this->assertStringContainsString($label, $html);
         }
         $this->assertStringNotContainsString('innerHTML', $html);
@@ -139,7 +106,7 @@ class ButtonTest extends TestCase
         if (! $file) {
             $this->markTestSkipped('only for the browser check');
         }
-        file_put_contents($file, '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>Skúšobná stránka</h1>'.$this->html().'</body></html>');
+        file_put_contents($file, '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>Skúšobná stránka</h1>'.$this->htmlWithReports().'</body></html>');
         $this->assertFileExists($file);
     }
 }

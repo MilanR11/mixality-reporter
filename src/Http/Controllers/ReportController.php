@@ -14,7 +14,9 @@ use Mixality\Reporter\Support\ApiResult;
 use Mixality\Reporter\Support\Client;
 use Mixality\Reporter\Support\Limits;
 use Mixality\Reporter\Support\MyReports;
+use Mixality\Reporter\Support\SentDrafts;
 use Mixality\Reporter\Support\Text;
+use Mixality\Reporter\Support\Title;
 use Throwable;
 
 class ReportController extends Controller
@@ -48,8 +50,7 @@ class ReportController extends Controller
 
         return response()->view('mixality-reporter::my-reports', [
             'error' => $this->reporter($request->user()) === null ? Text::get('no_email') : null,
-            'dataUrl' => route('mixality-reporter.data'),
-            'seenUrl' => route('mixality-reporter.seen'),
+            'backUrl' => url()->previous() === $request->fullUrl() ? url('/') : url()->previous(),
         ]);
     }
 
@@ -173,6 +174,12 @@ class ReportController extends Controller
             abort(404);
         }
 
+        return self::picture($image);
+    }
+
+    /** @param  array{body: string, type: string}  $image */
+    public static function picture(array $image)
+    {
         return response($image['body'], 200, [
             'Content-Type' => $image['type'],
             'Content-Security-Policy' => "default-src 'none'; sandbox",
@@ -266,6 +273,7 @@ class ReportController extends Controller
         $result = $this->client->submit($data + $reporter + ['context' => $context], $files);
 
         if ($result->ok) {
+            SentDrafts::add($reporter['email'], $request->input('draft'));
             if (config('mixality-reporter.my_reports')) {
                 $this->myReports->forgetFresh($request->user(), $reporter['email']);
             }
@@ -285,6 +293,12 @@ class ReportController extends Controller
      * @return array{name: string, email: string}|null
      */
     private function reporter(?Authenticatable $user): ?array
+    {
+        return self::person($user);
+    }
+
+    /** @return array{name: string, email: string}|null */
+    public static function person(?Authenticatable $user): ?array
     {
         if ($user === null) {
             return null;
@@ -317,8 +331,9 @@ class ReportController extends Controller
 
         $title = trim((string) $request->input('title'));
         if ($title === '') {
-            $errors['title'][] = Text::get('validation.title_required');
-        } elseif (mb_strlen($title) > Limits::MAX_TITLE) {
+            $title = Title::from((string) $request->input('text'));
+        }
+        if (mb_strlen($title) > Limits::MAX_TITLE) {
             $errors['title'][] = Text::get('validation.title_max', ['max' => Limits::MAX_TITLE]);
         }
 
@@ -337,7 +352,7 @@ class ReportController extends Controller
         [$files, $fileErrors] = $this->files($request);
 
         return [
-            ['kind' => $kind, 'title' => $title, 'text' => $text, 'page_url' => $pageUrl],
+            ['kind' => $kind, 'title' => $title, 'text' => $text, 'page_url' => $pageUrl, 'urgent' => $kind === 'bug' && $request->boolean('urgent')],
             $files,
             $errors + $fileErrors,
         ];
