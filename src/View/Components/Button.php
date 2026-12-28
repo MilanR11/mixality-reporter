@@ -58,7 +58,6 @@ class Button extends Component
             // the number and the name are replaced in the browser
             'newsUrl' => route('mixality-reporter.news-image', ['id' => '999999999']),
             'fileUrl' => str_replace('hlava.webp', '__NAME__', route('mixality-reporter.file', ['name' => 'hlava.webp'])),
-            'headUrl' => route('mixality-reporter.file', ['name' => 'hlava.webp']),
             'userName' => trim((string) data_get(auth()->user(), 'name')),
             'scopeAll' => filled($all = config('mixality-reporter.gate_all', 'mixality-report-all')) && Gate::allows((string) $all),
             'auto' => $this->auto,

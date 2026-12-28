@@ -28,7 +28,7 @@
      data-max-total-bytes="{{ $maxTotalBytes }}"
      data-screenshot-name="{{ $screenshotName }}"
      data-messages="{{ json_encode($texts, JSON_UNESCAPED_UNICODE) }}">
-    <button type="button" class="mxr-fab" data-mxr-open aria-haspopup="dialog" aria-label="{{ $t('button') }}" title="{{ $t('button') }}" data-label="{{ $t('button') }}"><span aria-hidden="true">?</span><img src="{{ $headUrl }}" alt="" width="54" height="54"><span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span></button>
+    <button type="button" class="mxr-fab" data-mxr-open aria-haspopup="dialog" aria-label="{{ $t('button') }}" title="{{ $t('button') }}" data-label="{{ $t('button') }}">@include('mixality-reporter::partials.logo')<span class="mxr-badge" data-mxr-badge aria-hidden="true" hidden></span></button>
 
     <dialog class="mxr-win" data-mxr-dialog data-size="small" aria-label="{{ $t('button') }}">
         <div class="mxr-side" data-mxr-side></div>

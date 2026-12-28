@@ -25,7 +25,7 @@ class WindowController extends Controller
     private const CONTACT_TTL = 30 * 24 * 3600;
 
     /** Files of the package served to the browser (pictures of Mixo, heading font). */
-    public const FILES = ['hlava.webp', 'hotovo-stoji.webp', 'mysli-stoji.webp', 'pismo-700.woff2', 'pismo-800.woff2', 'pismo-ext-700.woff2', 'pismo-ext-800.woff2'];
+    public const FILES = ['hlava.webp', 'hotovo-stoji.webp', 'hotovo.webp', 'mysli-stoji.webp', 'pismo-700.woff2', 'pismo-800.woff2', 'pismo-ext-700.woff2', 'pismo-ext-800.woff2'];
 
     public function __construct(private readonly Client $client)
     {

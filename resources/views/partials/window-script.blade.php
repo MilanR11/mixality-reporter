@@ -60,8 +60,19 @@
         news: 'M12 3l2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.9z',
         contact: 'M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z',
         x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7',
+        received: 'M4 12l5 5L20 6',
+        waiting: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z',
+        work: 'M14 6l4 4M4 20l4-1 10-10-3-3L5 16z',
+        test: 'M9 3h6M10 3v6L5 19a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3',
+        done: 'M4 12l5 5L20 6', rejected: 'M6 6l12 12M18 6L6 18', dot: 'M12 12h.01',
         cam: 'M4 7h4l2-3h4l2 3h4v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', mail: 'M3 5h18v14H3zM3 6l9 7 9-7', doc: 'M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7'
     };
+
+    var STEP_ICONS = {
+        received: 'received', awaiting_customer: 'waiting', in_progress: 'work',
+        testing: 'test', delivered: 'done', rejected: 'rejected'
+    };
+    var STEP_ICON_NAMES = Object.values(STEP_ICONS);
 
     function icon(name) {
         var svg = document.createElementNS(SVG, 'svg');
@@ -678,23 +689,34 @@
         function viewDone(title, text, what) {
             go('done');
             var img = document.createElement('img');
-            img.src = d.fileUrl.replace('__NAME__', 'hotovo-stoji.webp');
+            var still = d.fileUrl.replace('__NAME__', 'hotovo-stoji.webp');
+            img.addEventListener('error', function () { img.src = still; }, { once: true });
+            img.src = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? still : d.fileUrl.replace('__NAME__', 'hotovo.webp');
             img.alt = '';
             var time = new Date().toLocaleTimeString('sk-SK', { hour: 'numeric', minute: '2-digit' });
             var foot = [btn('bt', function () { dialog.close(); }, t('close'))];
             if (reportsOn) { foot.push(btn('bt go', function () { viewReports(); }, t('sent.reports'))); }
             frame({ tab: 'home', title: title, back: viewHome, small: true, cls: 'done', foot: foot, body: [img, el('h3', 'h', title),
                 el('p', 'p', text + ' ' + t('sent.later')),
-                what ? el('div', 'c', el('h3', '', what), el('small', '', t('sent.at', { time: time })), steps([{ current: true }, {}, {}, {}])) : null] });
+                what ? el('div', 'c', el('h3', '', what), el('small', '', t('sent.at', { time: time })), steps([{ key: 'received', current: true }, { key: 'in_progress' }, { key: 'testing' }, { key: 'delivered' }])) : null] });
         }
 
         // --- Reports ---
         function steps(timeline, ok, labels) {
-            return el('div', 'stp' + (ok ? ' ok' : ''), (timeline || []).map(function (s) {
-                var one = el('span', s.done || s.current ? 'on' : '', el('i', ''), labels ? el('small', '', s.label) : null, labels && s.at ? el('small', '', s.at) : null);
-                if (s.label) { one.title = s.label + (s.at ? ' · ' + s.at : ''); }
-                if (s.current) { one.setAttribute('aria-current', 'step'); }
-                return one;
+            return el('ol', 'stp' + (ok ? ' ok' : '') + (labels ? '' : ' compact'), (timeline || []).map(function (s) {
+                var name = STEP_ICON_NAMES.includes(s.icon) ? s.icon : (Object.hasOwn(STEP_ICONS, s.key) ? STEP_ICONS[s.key] : 'dot');
+                var state = s.current ? ' current' : (s.done ? ' on' : '');
+                var item = el('li', 'stp-step' + state, el('span', 'stp-icon', icon(name)),
+                    labels ? el('small', 'stp-label', s.label) : null,
+                    labels && s.at ? el('small', 'stp-time', s.at) : null);
+                if (s.label) {
+                    var description = s.label + (s.at ? ' · ' + s.at : '');
+                    item.title = description;
+                    if (!labels) { item.setAttribute('aria-label', description); }
+                }
+                if (s.current) { item.setAttribute('aria-current', 'step'); }
+                return item;
             }));
         }
         function stepLabel(r) {
