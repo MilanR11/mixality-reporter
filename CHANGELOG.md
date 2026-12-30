@@ -1,5 +1,11 @@
 # Zmeny
 
+## 0.7.0
+
+- Tlačidlo už neprekrýva obsah: na mobile a tablete je z neho úzka úchytka na boku, na počítači menší kruh.
+- Dá sa potiahnuť na ľubovoľný okraj (vľavo, vpravo, hore, dole), poloha sa pamätá v prehliadači.
+- Na mobile sa schová pri písaní a pri rolovaní dole. Keď je niečo nové, vysunie sa a ukáže číslo.
+
 ## 0.6.0
 
 Vyžaduje appku s API reportera 0.6 (okno). So staršou appkou ostanú hlásenia, formulár a e-mail.

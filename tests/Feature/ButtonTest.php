@@ -21,7 +21,7 @@ class ButtonTest extends TestCase
         $html = $this->html();
 
         $this->assertMatchesRegularExpression('/<button[^>]*class="mxr-fab"[^>]*aria-label="[^"]+"/', $html);
-        $this->assertStringContainsString('/mixality-reporter/subor/hlava.webp', $html);
+        $this->assertStringContainsString('class="mxr-logo"', $html);
         $this->assertStringContainsString('on(opener, function () { open(viewHome); });', $html);
         // styles never touch the page of the customer: every rule belongs to the window or to the button
         preg_match('/<style>(.*?)<\/style>/s', $html, $m);

@@ -36,3 +36,4 @@
     </dialog>
 </div>
 @include('mixality-reporter::partials.window-script')
+@include('mixality-reporter::partials.tab-script')

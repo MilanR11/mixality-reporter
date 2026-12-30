@@ -489,7 +489,10 @@ class ContextTest extends TestCase
         }
         $this->assertStringNotContainsString(self::SECRET, $html);
         $this->assertStringNotContainsString('MIXALITY_REPORTER_SECRET', $html);
-        $this->assertStringNotContainsString('localStorage', $html);
+        // the only use of storage is the remembered position of the floating button
+        $this->assertSame(1, substr_count($html, 'localStorage.getItem'));
+        $this->assertSame(1, substr_count($html, 'localStorage.setItem'));
+        $this->assertStringContainsString("var KEY = 'mxr-tab';", $html);
         $this->assertStringNotContainsString('document.cookie', $html);
     }
 }
