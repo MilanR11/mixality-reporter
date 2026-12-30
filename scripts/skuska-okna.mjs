@@ -21,7 +21,9 @@ function app() {
         row(2, 'Prehľad tržieb za mesiac', { needs_action: true, step: 'waiting', timeline: step(1) }),
         row(3, 'Nedá sa vytvoriť rezervácia', { kind: 'bug', urgent: true, reporter_name: 'Eva Malá' }),
         row(4, 'Tlač zákazkového listu', {}), row(5, 'Tmavý vzhľad kalendára', { is_new: true, timeline: step(1) }),
-        row(6, 'Potvrdenie jedným klikom', { step: 'delivered', status: 'delivered', timeline: step(4), ask_works: true }),
+        row(6, 'Potvrdenie jedným klikom', { step: 'delivered', status: 'delivered', timeline: step(4), ask_works: true, finished_day: '26. 12.', finished_ts: 100 }),
+        row(8, 'Dlho robený export', { step: 'delivered', status: 'delivered', timeline: step(4), finished_day: 'Dnes', finished_ts: 200 }),
+        row(9, 'Tlačidlo na úvode', { step: 'rejected', status: 'rejected', status_label: 'Zamietnuté', timeline: [], finished_day: 'Včera', finished_ts: 150 }),
         row(7, 'Stará vec', { step: 'delivered', status: 'delivered', timeline: step(4), archived: true }),
     ] };
     const at = '28.12.2026 08:20';
@@ -165,6 +167,8 @@ async function phone(browser) {
 
     await button(page, 'Pozrieť hlásenia').click();
     await page.waitForSelector('text=Funguje to?');
+    assert.deepEqual(await page.locator('[data-mxr-row]').evaluateAll(n => n.map(x => x.dataset.mxrRow[0]).join('')), '128963457');
+    assert.equal(await page.locator('.mxr-mark').count(), 4);
     await shot('m4-hlasenia'); await fits('hlásenia');
     await button(page, 'Zoradiť podľa dôležitosti').click();
     await button(page, 'Vyššie: Tmavý vzhľad kalendára').click();

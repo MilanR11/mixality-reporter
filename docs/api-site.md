@@ -8,12 +8,12 @@ Kód na strane servera: `app/Http/Middleware/VerifySiteKey.php`, `app/Support/Si
 ## Nastavenie na webe
 
 Admin vytvorí kľúč v administrácii: **Projekty → projekt → Kľúče webu → Vytvoriť kľúč**. Tajný kľúč sa ukáže iba raz
-(v databáze je uložený šifrovane a nedá sa znova zobraziť; stratený kľúč sa zruší a vytvorí sa nový). Web ho dostane v `.env`:
+(v databáze je uložený šifrovane a nedá sa znova zobraziť; stratený kľúč sa zruší a vytvorí sa nový). Web ho dostane v `.env` (hotový balíček s tlačidlom: [mixality/reporter](https://github.com/MilanR11/mixality-reporter); celý návod ukáže admin po vytvorení kľúča):
 
 ```
-MIXALITY_URL=https://app.mixality.sk
-MIXALITY_SITE_KEY=mxk_…            # verejný identifikátor kľúča (ide v hlavičke)
-MIXALITY_SITE_SECRET=…             # tajný kľúč (64 hex znakov), slúži iba na podpis
+MIXALITY_REPORTER_URL=https://app.mixality.sk
+MIXALITY_REPORTER_KEY=mxk_…          # verejný identifikátor kľúča (ide v hlavičke)
+MIXALITY_REPORTER_SECRET=…          # tajný kľúč (64 hex znakov), slúži iba na podpis
 ```
 
 **Hlásenia musí posielať server webu, nikdy prehliadač** – tajný kľúč nesmie vidieť návštevník. Formulár na webe odošle
@@ -108,7 +108,7 @@ X-Mixality-Signature = 4e2aa6e75c5214cc5f1ecb7afe31d11c205be49e932ae022b6d8e0fe6
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-$secret = config('services.mixality.secret');   // MIXALITY_SITE_SECRET
+$secret = config('services.mixality.secret');   // MIXALITY_REPORTER_SECRET
 $path = '/api/v1/site/requests';
 $timestamp = (string) time();
 $nonce = Str::random(32);                       // 16–64 znakov A-Za-z0-9
@@ -164,7 +164,8 @@ printf '%s\n%s\n%s\n%s\n%s' POST /api/v1/site/requests 1790000000 k3J9xQ2mVb7LtR
   "text": "Po kliknutí na Odoslať sa nič nestane.",
   "page_url": "https://web-zakaznika.sk/kontakt",
   "reporter": { "name": "Jana Nováková", "email": "jana@firma.sk" },
-  "files": [ { "name": "obrazovka.png", "sha256": "50f5efa5…4979" } ]
+  "context": { "route": "kontakt.odoslat", "action": "App\\Http\\Controllers\\KontaktController@odoslat", "app_version": "2.4.1" },
+  "files": [ { "name": "snimka-obrazovky.png", "sha256": "50f5efa5…4979" } ]
 }
 ```
 
@@ -176,65 +177,8 @@ printf '%s\n%s\n%s\n%s\n%s' POST /api/v1/site/requests 1790000000 k3J9xQ2mVb7LtR
 | `page_url` | nepovinné, `http`/`https` URL, najviac 2048 znakov (stránka, z ktorej hlásenie prišlo) |
 | `reporter.name` | povinné, najviac 255 znakov |
 | `reporter.email` | povinné, platný e-mail; ukladá sa malými písmenami |
+| `context` | nepovinný objekt, pozri nižšie („Kontext zo stránky“) |
 | `files` | nepovinné pole, najviac 5 položiek; každá `name` (povinné, najviac 200 znakov) a `sha256` (hex malými písmenami) |
-| `context` | nepovinné, objekt, najviac 16 KB (JSON) a hĺbka 4; neznáme kľúče sa zahodia; opis nižšie |
-
-### Pole `context`
-
-Technické údaje, ktoré pomôžu zistiť, kde na webe používateľ bol a čo sa pokazilo. Balíček ho posiela od verzie 0.2.0,
-v payloade je **na konci** (za `files`), takže starý payload je jeho čistý prefix a podpis sa počíta rovnako ako doteraz
-(z celého reťazca `payload`). Pole je nepovinné a každý kľúč v ňom tiež: čo sa nedá zistiť, sa vynechá. Balíček drží JSON
-contextu pod 15 KB (appka prijíma do 16 KB); keď sa nezmestí, najprv sa skracuje `js_errors`, potom `server_errors`,
-potom `browser`. Hĺbka je najviac 3 (context → pole → položka → hodnota). Ak by celý payload presiahol 60 000 bajtov,
-balíček context vynechá. Starú appku pole `context` ticho ignoruje; appka ho doplní v úlohe #14 projektu Mixality app.
-
-| Kľúč | Typ, limit | Zdroj a význam |
-|---|---|---|
-| `route` | reťazec, ≤ 200 | server: názov routy **stránky**, z ktorej sa hlási (nie routy balíčka) |
-| `action` | reťazec, ≤ 200 | server: `Controller@metóda` tej stránky (pri closure route chýba) |
-| `method` | reťazec | server: HTTP metóda zobrazenia stránky (zvyčajne `GET`; odoslanie hlásenia je vždy `POST` a nič nehovorí) |
-| `app_version` | reťazec, ≤ 50 | server: `config('mixality-reporter.app_version')` (env `APP_VERSION`), inak 7 znakov hashu z `.git/HEAD`, inak chýba |
-| `laravel_version` | reťazec | server |
-| `php_version` | reťazec | server |
-| `package_version` | reťazec | server: verzia `mixality/reporter` z Composeru, ak je dostupná |
-| `user_role` | reťazec, ≤ 100 | server: výsledok invokable triedy z `config('mixality-reporter.role')`, inak chýba |
-| `server_errors` | pole najviac 5 × `{class, file, line, at}` | server: posledné výnimky **tohto používateľa** za 15 minút; `file` relatívne k `base_path()`, `at` ISO 8601; **bez správ výnimiek**, trace a hodnôt |
-| `js_errors` | pole najviac 5 × `{message, source, line, at}` | prehliadač: chyby `error` a `unhandledrejection` od načítania stránky; `message` ≤ 300 znakov, `source` bez query a hash |
-| `browser` | reťazec, ≤ 300 | prehliadač: `navigator.userAgent` |
-| `viewport` | `šírkaxvýška`, napr. `1280x720` | prehliadač |
-| `device` | `mobile`, `tablet`, `desktop` | prehliadač: šírka okna < 768 → mobile, < 1024 → tablet, od 1024 s `pointer:coarse` → tablet, inak desktop |
-| `locale` | reťazec, ≤ 35 | prehliadač: `navigator.language` |
-| `timezone` | reťazec, ≤ 64 | prehliadač: `Intl` |
-| `client_time` | ISO 8601, ≤ 40 | prehliadač: čas na zariadení |
-
-Route a action sú v stránke len ako zašifrovaný údaj a pri odoslaní sa overia (zlý alebo cudzí údaj = kľúče sa vynechajú),
-takže ich web nemôže podvrhnúť. Prehliadačové kľúče sú nedôveryhodné (používateľ ich môže zmeniť): balíček ich prepúšťa
-len cez prísny zoznam a nikdy nimi neprepíše serverové kľúče. **Nikdy sa neposielajú:** obsah formulárov stránky, cookies,
-session, localStorage, hlavičky požiadavky, hodnoty `.env`, správy výnimiek.
-
-```json
-{
-  "route": "kontakt.show",
-  "action": "App\\Http\\Controllers\\ContactController@show",
-  "method": "GET",
-  "app_version": "3f9c2ab",
-  "laravel_version": "12.4.0",
-  "php_version": "8.3.7",
-  "package_version": "0.2.0",
-  "user_role": "majiteľ",
-  "server_errors": [ { "class": "Illuminate\\Database\\QueryException", "file": "app/Http/Controllers/ContactController.php", "line": 42, "at": "2026-12-05T10:02:11+00:00" } ],
-  "js_errors": [ { "message": "x is not defined", "source": "https://web-zakaznika.sk/js/app.js", "line": 12, "at": "2026-12-05T10:03:40.123Z" } ],
-  "browser": "Mozilla/5.0 (…) Firefox/133.0",
-  "viewport": "1280x720",
-  "device": "desktop",
-  "locale": "sk-SK",
-  "timezone": "Europe/Bratislava",
-  "client_time": "2026-12-05T10:04:02.456Z"
-}
-```
-
-**Snímka obrazovky** nie je súčasť `context`: príde ako bežná príloha `snimka-obrazovky.png` (ak by mala nad 10 MB, balíček pošle
-JPEG `snimka-obrazovky.jpg`) a platia pre ňu rovnaké limity príloh ako vyššie (počíta sa do 5 súborov).
 
 **Prílohy** majú prísnejšie limity než portál: najviac **5 súborov** na hlásenie, každý najviac **10 MB**, a najviac **200 MB príloh
 na kľúč za posledných 24 hodín** (konštanty `SiteKey::MAX_FILES`, `MAX_FILE_KILOBYTES`, `DAILY_STORAGE_BYTES`; po prekročení
@@ -245,11 +189,51 @@ typ sa zisťuje z obsahu). Počet súborov musí sedieť s `payload.files`; pre 
 Celé telo požiadavky musí byť menšie než limit hostingu (`post_max_size`, na produkcii 30 MB), prakticky **spolu max. ~28 MB**;
 väčšie telo server odmietne ešte pred aplikáciou odpoveďou 413 (s limitmi vyššie je to len rezerva).
 
+### Kontext zo stránky (`context`)
+
+Nepovinný objekt, ktorý pomáha zistiť, kde a pri akej verzii sa chyba stala. Je to súčasť `payload`, takže ho pokrýva
+rovnaký podpis (nič sa nemení na hlavičkách ani na výpočte podpisu). **Nikdy sa neposiela nič z obsahu formulárov,
+cookies ani session.** Celý JSON kontextu môže mať najviac **16 KB** a vnorenie najviac **4 úrovne** (samotný objekt
+kontextu = 1, napr. `context → server_errors → položka` sú 3). Inak `422` s `"error": "context_invalid"`.
+
+Všetky kľúče sú nepovinné; reťazce majú najviac 500 znakov, ak nie je uvedené inak:
+
+| Kľúč | Obsah |
+|---|---|
+| `route` | názov route |
+| `action` | `Controller@metóda` |
+| `method` | HTTP metóda |
+| `app_version`, `laravel_version`, `php_version`, `package_version` | verzie webu, Laravelu, PHP a balíčka reporter |
+| `user_role` | rola prihláseného používateľa na webe |
+| `server_errors` | zoznam najviac 5 objektov `{class, file, line, at}` (`line` celé číslo) |
+| `js_errors` | zoznam najviac 5 objektov `{message (najviac 300), source, line, at}` |
+| `browser` | user agent |
+| `viewport` | napr. `"1280x720"` |
+| `device` | `mobile`, `desktop` alebo `tablet` |
+| `locale`, `timezone`, `client_time` | jazyk, časové pásmo a čas v prehliadači |
+
+**Neznáme kľúče** (aj v položkách chýb) sa potichu zahodia, nie sú chybou. Kľúč so zlým typom, príliš dlhým reťazcom,
+neplatným `device` alebo zoznamom nad 5 položiek je `422` `context_invalid`. Kontext vidí iba admin (blok „Kontext zo
+stránky“ v detaile požiadavky) a aibot pri návrhu riešenia; zákazník v portáli ho nevidí nikdy.
+
+### Snímka obrazovky
+
+Súbor v `files[]`, ktorého **názov začína `snimka-obrazovky`** a má príponu `png`, `jpg`/`jpeg` alebo `webp` (a obsah je
+naozaj taký obrázok), sa v administrácii ukáže ako obrázok priamo v detaile požiadavky. Inak je to bežná príloha:
+počíta sa do rovnakých limitov (najviac 5 súborov, každý do 10 MB, 200 MB za 24 hodín na kľúč) a platia pre ňu rovnaké
+kontroly (`sha256`, meno). Zákazník ju vidí ako ostatné prílohy vo vlákne požiadavky.
+
 **Úspech – `201 Created`:**
 
 ```json
 { "request": { "title": "Nefunguje formulár", "status": "received", "status_label": "Prijatá", "created_at": "2026-12-13T12:00:00+00:00" } }
 ```
+
+**Duplikát – `200 OK`:** ak ten istý nahlasovateľ cez ten istý kľúč pošle hlásenie s rovnakým druhom, názvom, textom
+a obsahom príloh a prvé je ešte otvorené (nie je hotové, odovzdané, zamietnuté ani označené ako duplikát) alebo prišlo
+pred menej ako 10 minútami (aj keď ho medzitým uzavreli), nič nové
+nevznikne a limity sa nekontrolujú. Odpoveď má `"duplicate": true` a v `request` pôvodnú požiadavku. Upozornenia na nové
+hlásenie sa posielajú až po odpovedi.
 
 Čo sa stane: v projekte kľúča vznikne nová požiadavka (stav „nová“, vidí ju zákazník v portáli ako bežnú požiadavku),
 príloha sa uloží do vlákna, admin dostane upozornenie (ntfy a e-mail) a zápis do histórie projektu.
@@ -262,38 +246,89 @@ E-mailu z `reporter` sa **nič neposiela**.
 
 ## GET `/api/v1/site/requests?email=…` – hlásenia nahlasovateľa
 
+Otvorené sú podľa prijatia (najnovšie prvé), za nimi hotové a zamietnuté podľa dokončenia (`finished_at`, naposledy
+dokončené prvé). K 50 najnovším sa pridá najviac 20 starších, ktoré sa dokončili za posledných 7 dní.
+
 Vráti najviac 50 najnovších hlásení z webu, ktoré v **projekte tohto kľúča** poslal daný e-mail (bez ohľadu na veľkosť
 písmen). Nevrátia sa požiadavky z portálu, ručne zapísané ani cudzích nahlasovateľov či projektov.
 
 ```json
-{ "requests": [ {
-  "ref": "H-123",
-  "title": "Nefunguje formulár",
-  "status": "rejected",
-  "status_label": "Zamietnutá",
-  "created_at": "2026-12-13T12:00:00+00:00",
-  "updated_at": "2026-12-15T09:30:00+00:00",
-  "history": [
-    { "at": "2026-12-13T12:00:00+00:00", "status": "received", "status_label": "Prijatá" },
-    { "at": "2026-12-15T09:30:00+00:00", "status": "rejected", "status_label": "Zamietnutá" }
-  ],
-  "replies": [ { "at": "2026-12-14T08:30:00+00:00", "text": "Pozrieme sa na to." } ],
-  "rejection_reason": "Mimo rozsahu zmluvy"
-} ] }
+{
+  "requests": [
+    {
+      "title": "Nefunguje formulár",
+      "status": "rejected",
+      "status_label": "Zamietnutá",
+      "created_at": "2026-12-13T12:00:00+00:00",
+      "ref": "9f2c4e1a7b3d48e0a5c6d1f2b8e47a30",
+      "updated_at": "2026-12-14T09:30:00+00:00",
+      "history": [
+        { "at": "2026-12-13T12:00:00+00:00", "status": "received", "status_label": "Prijatá" },
+        { "at": "2026-12-14T09:30:00+00:00", "status": "rejected", "status_label": "Zamietnutá" }
+      ],
+      "replies": [ { "at": "2026-12-14T09:00:00+00:00", "text": "Pozrieme sa na to." } ],
+      "rejection_reason": "Toto nerobíme."
+    }
+  ]
+}
 ```
 
-Iba **zákaznícky** pohľad: `title`, `status` (`received`, `awaiting_customer`, `planned`, `in_progress`, `delivered`,
-`rejected`), `status_label` (text pre zákazníka), `created_at` (ISO 8601) a od verzie balíčka 0.3.0 aj `ref` (označenie
-hlásenia), `updated_at` (posledná zmena hlásenia), `history` (zmeny stavu s dátumom), `replies` (odpovede zákazníkovi)
-a `rejection_reason` (dôvod zamietnutia, inak `null`). Žiadna priorita ani interné poznámky. Chýbajúci alebo neplatný
-`email` → 422.
+Iba **zákaznícky** pohľad. Pôvodné polia ostávajú: `title`, `status` (`received`, `awaiting_customer`, `planned`,
+`in_progress`, `delivered`, `rejected`), `status_label` (text pre zákazníka) a `created_at` (ISO 8601). Pribudli:
 
-Staršia appka nové polia (`ref`, `updated_at`, `history`, `replies`, `rejection_reason`) neposiela. Balíček s tým
-počíta: zoznam sa ukáže bez histórie a bez čísla noviniek.
+- `ref` – stály neuhádnuteľný reťazec (32 hexadecimálnych znakov) na rozlíšenie hlásenia; nie je to id. Pre to isté hlásenie
+  je vždy rovnaký (mení sa iba pri zmene kľúča aplikácie na serveri) a nedá sa z neho odvodiť id ani iné hlásenie.
+- `finished_at` – čas dokončenia alebo zamietnutia, pri otvorenej `null`; neskoršia správa ho neposunie.
+- `updated_at` – čas poslednej zmeny viditeľnej zákazníkovi: zmena zákazníckeho stavu, nová odpoveď alebo odoslaná správa o zmene (najmenej `created_at`).
+- `history` – `[{at, status, status_label}]` od najstaršej, vždy začína prijatím (`received`). Zapisuje sa iba zmena
+  zákazníckeho stavu; interné kroky (napr. roztriedené → zmena mimo dohody, obe „Prijatá“) sa nezobrazia. Posledná položka
+  zodpovedá aktuálnemu `status`.
+- `replies` – `[{at, text}]` od najstaršej, dva druhy: (1) správy admina, ktoré nie sú interné (bez mena autora a bez
+  príloh); (2) odoslané správy o zmenách („Správy zákazníkom“), ktoré patria k hláseniu (cez jeho úlohu alebo priamo
+  k hláseniu): `text` = sprievodný text správy (ak je) a text zmien tohto hlásenia (Čo je nové, Kde to nájdete, Ako to
+  vyskúšate), `at` = čas odoslania správy. Jedna správa = jedna odpoveď pre hlásenie. Text je obyčajný text bez značiek
+  markdown (zoznamy ostanú ako riadky), najviac 5000 znakov na odpoveď. Neodoslané zmeny, zmeny „oznámené inak“, zmeny
+  iných hlásení v tej istej hromadnej správe a správy nahlasovateľa ani iných ľudí sa nevrátia. Čas odoslania posúva
+  `updated_at`. Nič sa pri tom neodosiela, iba sa zobrazí to, čo už zákazník dostal.
+- `rejection_reason` – dôvod zamietnutia, iba keď je hlásenie zamietnuté (inak `null`).
 
-**Používanie balíčkom:** volanie sa nerobí pri vykreslení stránky webu, ale až keď si prehliadač pýta zoznam od servera
-webu. Server webu odpoveď ukladá pre používateľa do cache na 15 minút (nové hlásenie cache zneplatní). Po chybe alebo
-429 appku najbližších 15 minút nevolá a ukazuje poslednú známu kópiu. Pri 5xx a sieťovej chybe sa GET raz zopakuje.
+Nikdy sa nevráti interná poznámka, návrh aibota, priorita, text hlásenia, mená interných ľudí, id ani prílohy. Chýbajúci
+alebo neplatný `email` → 422.
+
+## Reporter 0.4: priebeh, karty, detail, rozsah (od 2026-12-09)
+
+Návrh: `docs/superpowers/specs/2026-12-09-reporter-komunikacia-design.md`. Appka polia len **pridáva**; staršie balíčky
+ich ignorujú.
+
+- `GET /api/v1/site/requests?email=…&scope=own|all` – `scope` predvolene `own` (hlásenia e-mailu), `all` = všetky hlásenia
+  **z webu** v projekte kľúča (balíček ho pošle iba pre bránu `mixality-report-all`). Iná hodnota → 422.
+  Každá položka navyše: `step` (`received|awaiting_customer|in_progress|testing|delivered|rejected`), `timeline`
+  (`[{key, label, icon, at, done, current}]`, ikony z pevnej sady `received|waiting|work|test|done|rejected|question`),
+  `reporter_name`, `needs_action` (otvorená ponuka alebo otázka), `archived` (hotová/zamietnutá a bez zmeny dlhšie ako 7 dní – balíček 0.4.2 ju dá do zbaleného archívu), `cards_count` (približne; presne v detaile). Prvá karta detailu môže byť pôvodné hlásenie: `message` s `id: "r"` a `section: "original"` (balíček ju zbalí).
+- `GET /api/v1/site/requests/{ref}?email=…&scope=…` → `{request: {…položka…, cards: […]}}`; cudzí `ref` → 404
+  `{error: "not_found"}`. Karty: spoločné `id`, `type`, `at`, `author` (`mixality` alebo meno človeka webu), `state`
+  (`open|answered|closed`), `fallback_text` (čistý text, vždy vyplnený – pre neznámy typ). Typy:
+  `message` (`text`, `images[{id, name}]`), `offer` (`text`, `price` s DPH, `hours`), `reply_box` (posledná, kým
+  požiadavka nie je hotová/zamietnutá); `question` (`text`, `options[{id,label}]`, `allow_other`, `images`; pri `answered` aj `answer` a `answered_by`).
+
+- `POST /api/v1/site/requests/{ref}/actions` (multipart `payload` + `files[]`, podpis ako pri hlásení):
+  `payload = {type, card_id?, data, actor: {name, email}, scope, files: [{name, sha256}]}`. Prístup k `ref` ako pri detaile
+  (podľa `actor.email` a `scope`). Typy:
+  - `message` (`data.text`, prílohy ako pri hlásení);
+  - `answer` (`card_id` = `q<id>`, `data.option` = id možnosti alebo `data.other_text`; neplatná možnosť → 422);
+  - `approve_offer` / `reject_offer` (`card_id` = `o<id>`, voliteľne `data.comment`; iba `scope=all`, inak 403
+    `forbidden_action`).
+  Karta inej požiadavky, už zodpovedaná alebo rozhodnutá → 409 `card_closed`. Iný typ → 422 `unknown_action`; hotová/zamietnutá požiadavka → 409 `closed`; najviac `SiteKey::HOURLY_ACTION_LIMIT` (30) akcií za
+  hodinu na kľúč → 429 `rate_limited`. Odpoveď 200 = telo detailu (`{request: {…, cards}}`).
+- `GET /api/v1/site/requests/{ref}/images/{id}?email=…&scope=…` – obrázok z karty (iba príloha neinternej správy tejto
+  požiadavky, iba skutočný png/jpeg/webp podľa obsahu), hlavičky `Content-Security-Policy: default-src 'none'; sandbox`,
+  `X-Content-Type-Options: nosniff`. Inak 404.
+
+- `POST /api/v1/site/errors` (formulár s `payload`, podpis ako pri hlásení) – chyba webu z balíčka:
+  `{fingerprint (40 hex), class, message?, file, line, url?, count, first_at?, last_at?, app_version?}`. Rovnaký odtlačok
+  v projekte = jeden záznam (počet, posledný čas); adresa sa uloží bez parametrov; čas v budúcnosti = teraz. Najviac
+  `SiteError::MAX_PER_PROJECT` (500) rôznych chýb na projekt, ďalšie sa ticho zahodia. Odpoveď 202 `{ok: true}`,
+  zlé údaje 422. Zákazník chyby nikdy nevidí.
 
 ## Okno reportera 0.6 (od 2026-12-28)
 
@@ -328,6 +363,7 @@ obe dopĺňa server webu.
 | 401 | nonce už bolo použité | `"error": "replayed_nonce"` |
 | 413 | telo väčšie než limit hostingu | – |
 | 422 | zlý obsah (payload, polia, súbory) | `{"message", "errors": {"pole": ["…"]}}`, kľúče napr. `title`, `reporter.email`, `files`, `files.0` |
+| 422 | `context` je väčší než 16 KB, hlbší než 4 úrovne alebo má zlý tvar | `{"message", "error": "context_invalid", "errors": {"context": ["…"]}}` |
 | 429 | kľúč poslal za poslednú hodinu už 20 hlásení | `"error": "rate_limited"`, hlavička `Retry-After: 3600` |
 | 429 | prílohy kľúča by za 24 hodín presiahli 200 MB (hlásenie bez príloh prejde) | `"error": "site_storage_limit"`, hlavička `Retry-After: 3600`; admin dostane najviac jedno upozornenie denne |
 

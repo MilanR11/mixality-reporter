@@ -39,6 +39,11 @@
 .mxr-win button.mxr-c,.mxr-win a.mxr-c{background:var(--s);border:1px solid var(--ln);border-radius:19px;padding:14px 16px;display:block;width:100%;box-shadow:0 5px 16px #14306b12}
 .mxr-win button.mxr-c:hover,.mxr-win a.mxr-c:hover{border-color:#2563ff}
 .mxr-win .mxr-c h3{font-size:16.5px;line-height:1.3}
+.mxr-win .mxr-c h3.mxr-fin{display:flex;gap:9px;align-items:flex-start}
+.mxr-win .mxr-mark{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ok);color:var(--s)}
+.mxr-win .mxr-mark.mxr-no{background:var(--k3)}
+.mxr-win .mxr-mark svg{width:62%;height:62%}
+.mxr-win h3.mxr-gr{margin:8px 2px 0;font-size:15px;color:var(--k2)}
 .mxr-win .mxr-c p,.mxr-win .mxr-p{color:var(--k2)}
 .mxr-win .mxr-wait,.mxr-win button.mxr-wait{background:var(--wb);border-color:transparent}
 .mxr-win .mxr-t{color:var(--w);font-weight:600;font-size:14px}

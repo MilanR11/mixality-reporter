@@ -378,6 +378,8 @@ class Client
             'status_label' => (string) ($row['status_label'] ?? ''),
             'created_at' => (string) ($row['created_at'] ?? ''),
             'updated_at' => $this->scalar($row['updated_at'] ?? null, 40),
+            // package 0.7.2: when it was finished or rejected; an older app does not send it
+            'finished_at' => $this->scalar($row['finished_at'] ?? null, 40),
             'history' => $history,
             'replies' => $replies,
             'rejection_reason' => $this->scalar($row['rejection_reason'] ?? null, 5000),

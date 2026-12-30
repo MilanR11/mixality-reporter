@@ -1,5 +1,10 @@
 # Zmeny
 
+## 0.7.2
+
+- Hotové hlásenia sú navrchu a radia sa podľa toho, kedy sa dokončili, nie kedy prišli. Skupiny „Nedávno hotové“ a „Rieši sa“ majú nadpis.
+- Hotové má pri názve zelený krúžok s fajkou, zamietnuté sivý s krížikom.
+
 ## 0.7.1
 
 - Úchytka sa na mobile už neschováva pri rolovaní; schová sa iba pri písaní.

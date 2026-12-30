@@ -69,7 +69,7 @@ return [
         'at' => 'Prijaté, dnes :time', 'reports' => 'Pozrieť hlásenia', 'callback' => 'Milan vie, že má zavolať', 'callback_text' => 'Ozve sa na :phone, keď bude môcť.',
     ],
     'list' => [
-        'counts' => 'Otvorené: :open, hotové: :done', 'mine' => 'Moje', 'all' => 'Všetky z webu', 'by' => 'Poslal(a) :name', 'archive' => 'Staršie hotové',
+        'counts' => 'Otvorené: :open, hotové: :done', 'mine' => 'Moje', 'all' => 'Všetky z webu', 'by' => 'Poslal(a) :name', 'archive' => 'Staršie hotové', 'finished' => 'Nedávno hotové', 'working' => 'Rieši sa',
         'order' => 'Zoradiť podľa dôležitosti', 'order_hint' => 'Najdôležitejšie dajte hore. Milan to uvidí pri plánovaní.', 'up' => 'Vyššie: :title', 'down' => 'Nižšie: :title', 'order_save' => 'Uložiť poradie',
         'pick' => 'Vyberte hlásenie zo zoznamu.', 'urgent' => 'Súrne', 'number' => 'č. :n', 'works' => 'Funguje to?', 'yes' => 'Áno', 'no' => 'Nie', 'works_no' => 'Čo ešte nefunguje?', 'works_send' => 'Poslať', 'works_done' => 'Ďakujeme, dali sme to vedieť Milanovi.',
     ],

@@ -723,6 +723,15 @@
             var current = (r.timeline || []).filter(function (s) { return s.current; })[0];
             return current ? current.label : r.status_label;
         }
+        // Mark in front of a finished report: green tick, or a grey cross when it was rejected
+        function mark(r) {
+            if (!isDone(r)) { return null; }
+            var rejected = (r.step || r.status) === 'rejected';
+            var node = el('span', 'mark' + (rejected ? ' no' : ''), icon(rejected ? 'rejected' : 'done'));
+            node.setAttribute('role', 'img');
+            node.setAttribute('aria-label', r.status_label || stepLabel(r));
+            return node;
+        }
         function rowCard(r) {
             var by = r.reporter_name && r.reporter_name !== d.userName ? t('list.by', { name: r.reporter_name }) + ', ' : '';
             var card = el('div', '');
@@ -730,7 +739,7 @@
             open.setAttribute('data-mxr-row', r.ref || '');
             put(open, [r.needs_action ? el('div', 't', t('thread.needs_action')) : null,
                 r.urgent && !isDone(r) ? el('span', 'tag r', t('list.urgent')) : null, r.is_new && !r.needs_action ? el('span', 'tag', t('my_reports.new')) : null,
-                el('h3', '', r.title), el('small', '', by + stepLabel(r) + (r.updated_day ? ', ' + r.updated_day.toLowerCase() : '')),
+                el('h3', isDone(r) ? 'fin' : '', mark(r), el('span', '', r.title)), el('small', '', by + stepLabel(r) + (r.finished_day || r.updated_day ? ', ' + (r.finished_day || r.updated_day).toLowerCase() : '')),
                 r.needs_action || r.step === 'rejected' ? null : steps(r.timeline, isDone(r))]);
             if (!r.step) { put(open, [r.replies.map(function (x) { return el('p', '', x.at + ' ' + x.text); }), r.rejection_reason ? el('p', '', r.rejection_reason) : null]); }
             card.appendChild(open);
@@ -764,6 +773,14 @@
             box.querySelector('.mxr-ops').style.padding = '0';
             return box;
         }
+        // Waiting for the customer, just finished (last finished first), in progress (wish order), older finished
+        function grouped(all) {
+            var groups = [[], [], [], []];
+            all.forEach(function (r) { groups[r.archived ? 3 : r.needs_action ? 0 : isDone(r) ? 1 : 2].push(r); });
+            [groups[1], groups[3]].forEach(function (g) { g.sort(function (a, b) { return (b.finished_ts || 0) - (a.finished_ts || 0); }); });
+            groups[2].sort(function (a, b) { return (a.rank || 999) - (b.rank || 999); });
+            return groups;
+        }
         function listColumn() {
             var col = el('div', 'cl');
             if (!rows || !rows.ok) {
@@ -780,18 +797,21 @@
             }
             var shown = list().filter(function (r) { return !onlyMine || r.reporter_name === d.userName; });
             if (!shown.length) { col.appendChild(el('p', 'p', t('my_reports.empty'))); return col; }
-            var rank = function (r) { return r.rank || 999; };
-            var groups = [[], [], [], []];
-            shown.forEach(function (r) { groups[r.archived ? 3 : r.needs_action ? 0 : isDone(r) ? 2 : 1].push(r); });
-            groups[1].sort(function (a, b) { return rank(a) - rank(b); });
-            groups[0].concat(groups[1]).forEach(function (r) { col.appendChild(rowCard(r)); });
+            var groups = grouped(shown);
+            function add(rowsOf, title) {
+                if (!rowsOf.length) { return; }
+                if (groups[1].length && title) { col.appendChild(el('h3', 'gr', t(title))); }
+                rowsOf.forEach(function (r) { col.appendChild(rowCard(r)); });
+            }
+            add(groups[0]);
+            add(groups[1], 'list.finished');
+            add(groups[2], 'list.working');
             var wishes = wishRows();
             if (wishes.length > 1) {
                 var order = btn('ln', viewOrder, icon('up'), t('list.order'));
                 order.setAttribute('data-mxr-order', '');
                 col.appendChild(order);
             }
-            groups[2].forEach(function (r) { col.appendChild(rowCard(r)); });
             if (groups[3].length) {
                 col.appendChild(el('details', 'c', el('summary', '', t('list.archive'), el('span', 'tag', groups[3].length)), el('div', 'cl', groups[3].map(rowCard))));
             }
@@ -826,7 +846,7 @@
             var col = listColumn();
             col.setAttribute('data-mxr-col', '');
             if (!wide()) { frame({ tab: 'reports', title: t('window.reports'), sub: counts, body: [col] }); return; }
-            var first = list().filter(function (r) { return r.ref && r.step && !r.archived; }).sort(function (a, b) { return (b.needs_action ? 1 : 0) - (a.needs_action ? 1 : 0); })[0];
+            var first = [].concat.apply([], grouped(list()).slice(0, 3)).filter(function (r) { return r.ref && r.step; })[0];
             var right = el('div', 'cl', el('p', 'p', list().length ? t('list.pick') : ''));
             if (!selected && first) { selected = first.ref; col = listColumn(); col.setAttribute('data-mxr-col', ''); }
             frame({ tab: 'reports', title: t('window.reports'), cls: 'two r', body: [col, right] });

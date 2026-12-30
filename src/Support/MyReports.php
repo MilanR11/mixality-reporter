@@ -244,6 +244,9 @@ class MyReports
             'needs_action' => ($row['needs_action'] ?? false) === true,
             'archived' => ($row['archived'] ?? false) === true,
             'updated_day' => When::day($row['updated_at'] ?? null),
+            'finished_day' => When::day($row['finished_at'] ?? null),
+            // an older app: the last change is the closest thing to the day of finishing
+            'finished_ts' => $this->timestamp($row['finished_at'] ?? $row['updated_at'] ?? null),
             'number' => $row['number'] ?? null,
             'kind' => $row['kind'] ?? null,
             'urgent' => ($row['urgent'] ?? false) === true,
