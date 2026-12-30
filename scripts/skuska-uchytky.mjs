@@ -57,10 +57,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 const away = () => page.locator('.mxr-fab.mxr-away').count();
 await page.focus('#pole'); assert.equal(await away(), 1, 'pri písaní sa schová');
 await page.locator('#pole').blur(); assert.equal(await away(), 0);
-await page.mouse.wheel(0, 600); await page.waitForTimeout(300); assert.equal(await away(), 1, 'rolovanie dole');
-await page.mouse.wheel(0, -200); await page.waitForTimeout(300); assert.equal(await away(), 0, 'rolovanie hore');
-
-await page.mouse.wheel(0, 600); await page.waitForTimeout(300);
+await page.mouse.wheel(0, 600); await page.waitForTimeout(300); assert.equal(await away(), 0, 'pri rolovaní ostáva');
 await page.evaluate(() => { const n = document.querySelector('[data-mxr-badge]'); n.textContent = '2'; n.hidden = false; });
 await page.waitForTimeout(400);
 assert.equal(await away(), 0, 's novinkou sa vysunie');

@@ -113,8 +113,8 @@ Vložte komponent do hlavného layoutu, čo najvyššie v `<body>` (JS chyby str
 ```
 
 Na počítači zobrazí vpravo dole okrúhle tlačidlo s hlavou Mixa, na mobile a tablete úzku úchytku na pravom okraji.
-Dá sa potiahnuť na ktorýkoľvek okraj obrazovky (prehliadač si polohu pamätá). Na mobile sa schová pri písaní a pri
-rolovaní dole; keď je niečo nové, vysunie sa a ukáže číslo noviniek.
+Dá sa potiahnuť na ktorýkoľvek okraj obrazovky (prehliadač si polohu pamätá). Pri rolovaní ostáva na mieste, na mobile sa schová
+len pri písaní; keď je niečo nové, vysunie sa a ukáže číslo noviniek.
 Jeden klik otvorí okno: na mobile cez celú obrazovku, na počítači úvod ako malé okno v rohu a ostatné ako veľké okno
 s menu vľavo. Okno má záložky Domov, Hlásenia, Novinky a Kontakt, svetlý aj tmavý režim podľa zariadenia. Zavrie sa
 krížikom, klávesom Esc alebo klikom mimo; rozpísaný text sa nestratí, kým sa stránka neobnoví.

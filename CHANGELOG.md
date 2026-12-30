@@ -1,5 +1,9 @@
 # Zmeny
 
+## 0.7.1
+
+- Úchytka sa na mobile už neschováva pri rolovaní; schová sa iba pri písaní.
+
 ## 0.7.0
 
 - Tlačidlo už neprekrýva obsah: na mobile a tablete je z neho úzka úchytka na boku, na počítači menší kruh.

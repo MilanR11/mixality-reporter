@@ -7,7 +7,7 @@
     var KEY = 'mxr-tab';
     var EDGES = ['left', 'right', 'top', 'bottom'];
     var compact = window.matchMedia('(max-width:899px),(pointer:coarse)');
-    var typing = false, scrolled = false, lastTops = new WeakMap();
+    var typing = false;
 
     function fab() { return document.querySelector('[data-mxr-root] [data-mxr-open]'); }
 
@@ -26,8 +26,8 @@
     function update() {
         var button = fab();
         if (!button) { return; }
-        // With news the tab stays out while scrolling; while typing it always makes room for the keyboard.
-        button.classList.toggle('mxr-away', compact.matches && (typing || (scrolled && !button.hasAttribute('data-news'))));
+        // It never hides while scrolling; only while typing it makes room for the keyboard.
+        button.classList.toggle('mxr-away', compact.matches && typing);
     }
 
     // Nearest edge to the finger and the position along it (0 = left/top, 1 = right/bottom).
@@ -98,19 +98,9 @@
     }
     document.addEventListener('focusin', function (e) { typing = editable(e.target); update(); });
     document.addEventListener('focusout', function () { typing = false; update(); });
-    // capture: pages of apps often scroll inside their own box, not the document
-    document.addEventListener('scroll', function (e) {
-        var node = e.target === document ? document.scrollingElement : e.target;
-        if (!node || !node.closest || node.closest('.mxr-win')) { return; }
-        var top = node.scrollTop, before = lastTops.has(node) ? lastTops.get(node) : 0;
-        if (Math.abs(top - before) < 8 && top > 0) { return; }
-        lastTops.set(node, top);
-        scrolled = top > before && top > 40;
-        update();
-    }, { capture: true, passive: true });
     compact.addEventListener('change', update);
 
-    function boot() { typing = false; scrolled = false; init(); }
+    function boot() { typing = false; init(); }
     document.addEventListener('livewire:navigated', boot);
     window.__mxrTab = boot;
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
